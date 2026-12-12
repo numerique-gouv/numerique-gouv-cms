@@ -1,8 +1,9 @@
-from wagtail.blocks import StreamBlock
 from wagtail.fields import StreamField
 
+from numerique_gouv.blocks import NumeriqueStreamBlock
 
-def extend_stream_field(model, field_name, extra_blocks):
+
+def extend_stream_field(model, field_name, extra_blocks, hidden_blocks=()):
     """
     Add blocks to a StreamField defined by a third-party app (e.g. Sites Conformes).
 
@@ -13,13 +14,17 @@ def extend_stream_field(model, field_name, extra_blocks):
 
     The extra blocks are hidden from `deconstruct()`, so the migration autodetector only
     sees the package's own definition and never tries to write a migration into it.
+
+    The `hidden_blocks` names are not offered in the admin "+" menu (see NumeriqueStreamBlock).
     """
     field = model._meta.get_field(field_name)
     if getattr(field, "_numerique_extended", False):
         return
 
     original_block = field.stream_block
-    extended_block = StreamBlock(list(original_block.child_blocks.items()) + list(extra_blocks))
+    extended_block = NumeriqueStreamBlock(
+        list(original_block.child_blocks.items()) + list(extra_blocks), hidden_blocks=tuple(hidden_blocks)
+    )
     extended_block.set_meta_options(field.block_opts)
 
     def deconstruct():
