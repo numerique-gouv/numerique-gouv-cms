@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 from sites_conformes.blog.models import Category, Person
+from sites_conformes.core.models import Tag
 
 from numerique_gouv.blocks import CustomBlogRecentEntriesBlock, CustomEventsRecentEntriesBlocks
 from numerique_gouv.models import (
@@ -48,25 +49,18 @@ class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
         value = self.get_value(entries_count=3, page_tag_filter=self.tag_ia.id)
         self.assertEqual(list(value.posts()), [self.posts[0], self.posts[2]])
 
-    def test_posts_filtered_by_category(self):
+    def test_category_and_tag_filters_are_ignored(self):
+        # NumeriqueBlogEntryPage has no categories nor tags
         category = Category.objects.create(name="Annonces", slug="annonces")
-        self.posts[1].blog_categories.add(category)
-        self.posts[1].save()
+        tag = Tag.objects.create(name="cloud", slug="cloud")
 
-        value = self.get_value(entries_count=3, category_filter=category.id)
-        self.assertEqual(list(value.posts()), [self.posts[1]])
+        value = self.get_value(entries_count=2, category_filter=category.id, tag_filter=tag.id)
+        self.assertEqual(list(value.posts()), [self.posts[0], self.posts[1]])
 
-    def test_posts_filtered_by_tag(self):
-        self.posts[3].tags.add("cloud")
-        self.posts[3].save()
-        tag = self.posts[3].tags.get()
-
-        value = self.get_value(entries_count=3, tag_filter=tag.id)
-        self.assertEqual(list(value.posts()), [self.posts[3]])
-
-    def test_admin_form_shows_every_child_block(self):
+    def test_admin_form_shows_every_child_block_but_category_and_tag_filters(self):
         # The admin only renders the blocks listed in form_layout
-        self.assertEqual(self.block.meta.form_layout.get_sorted_block_names(), list(self.block.child_blocks))
+        expected = [name for name in self.block.child_blocks if name not in ("category_filter", "tag_filter")]
+        self.assertEqual(self.block.meta.form_layout.get_sorted_block_names(), expected)
         self.assertIn("page_tag_filter", self.block.meta.form_layout.get_sorted_block_names())
 
     def test_card_heading_follows_the_block_title(self):

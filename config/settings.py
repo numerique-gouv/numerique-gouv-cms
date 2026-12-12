@@ -547,6 +547,11 @@ ADVERTISE_LATEST_VERSION = True if os.getenv("ADVERTISE_LATEST_VERSION", "True")
 # Sentry config
 if sentry_dsn := os.getenv("SENTRY_DSN"):
     import sentry_sdk  # noqa: E402
+    from sentry_sdk.integrations.logging import ignore_logger  # noqa: E402
+
+    # Invalid query parameters are rejected with a 400: client errors, not something to be alerted about.
+    # Other SuspiciousOperation errors (e.g. ProConnect/OIDC state or token failures) are still reported.
+    ignore_logger("django.security.InvalidQueryParameter")
 
     # Share of requests traced for performance monitoring; tracing is
     # disabled while unset.
@@ -564,3 +569,4 @@ SENTRY_USE_DEBUG_URL = getenv_bool("SENTRY_USE_DEBUG_URL", False)
 # Site-specific content models
 
 SF_CONTENTPAGE_MODEL = "numerique_gouv.NumeriquePage"
+SF_BLOGENTRYPAGE_MODEL = "numerique_gouv.NumeriqueBlogEntryPage"
