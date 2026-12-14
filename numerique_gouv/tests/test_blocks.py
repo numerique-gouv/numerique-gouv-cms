@@ -49,17 +49,25 @@ class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
         value = self.get_value(entries_count=3, page_tag_filter=self.tag_ia.id)
         self.assertEqual(list(value.posts()), [self.posts[0], self.posts[2]])
 
-    def test_category_and_tag_filters_are_ignored(self):
-        # NumeriqueBlogEntryPage has no categories nor tags
+    def test_category_tag_author_and_source_filters_are_ignored(self):
+        # NumeriqueBlogEntryPage has no categories, tags nor authors
         category = Category.objects.create(name="Annonces", slug="annonces")
         tag = Tag.objects.create(name="cloud", slug="cloud")
+        alice = Person.objects.create(name="Alice", role="Rédactrice", organization=self.dinum)
 
-        value = self.get_value(entries_count=2, category_filter=category.id, tag_filter=tag.id)
+        value = self.get_value(
+            entries_count=2,
+            category_filter=category.id,
+            tag_filter=tag.id,
+            author_filter=alice.id,
+            source_filter=self.dinum.id,
+        )
         self.assertEqual(list(value.posts()), [self.posts[0], self.posts[1]])
 
-    def test_admin_form_shows_every_child_block_but_category_and_tag_filters(self):
+    def test_admin_form_hides_category_tag_author_and_source_filters(self):
         # The admin only renders the blocks listed in form_layout
-        expected = [name for name in self.block.child_blocks if name not in ("category_filter", "tag_filter")]
+        hidden = ("category_filter", "tag_filter", "author_filter", "source_filter")
+        expected = [name for name in self.block.child_blocks if name not in hidden]
         self.assertEqual(self.block.meta.form_layout.get_sorted_block_names(), expected)
         self.assertIn("page_tag_filter", self.block.meta.form_layout.get_sorted_block_names())
 
@@ -85,30 +93,22 @@ class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
     def test_current_filters_empty_without_filters(self):
         self.assertEqual(self.get_value().current_filters(), {})
 
-    def test_rendered_filter_link_keeps_page_tag(self):
+    def test_author_filters_are_not_rendered(self):
         alice = Person.objects.create(name="Alice", role="Rédactrice", organization=self.dinum)
-        bob = Person.objects.create(name="Bob", role="Rédacteur", organization=self.dinum)
         self.posts[0].authors.add(alice)
         self.posts[0].save()
-        self.posts[1].authors.add(bob)
-        self.posts[1].save()
 
         body = [
             {
                 "type": "blog_recent_entries",
-                "value": {
-                    "blog": self.blog.id,
-                    "page_tag_filter": self.tag_ia.id,
-                    "author_filter": alice.id,
-                    "show_filters": True,
-                },
+                "value": {"blog": self.blog.id, "author_filter": alice.id, "show_filters": True},
             }
         ]
         page = self.add_page(self.home, NumeriquePage, title="Filtres", slug="filtres", body=json.dumps(body))
         response = self.client.get(page.url)
 
-        # Selecting another author keeps the page tag restriction
-        self.assertContains(response, f'href="{self.blog.url}?author={bob.id}&amp;page_tag=ia"')
+        self.assertNotContains(response, "?author=")
+        self.assertNotContains(response, "?source=")
 
 
 class CustomEventsRecentEntriesBlockTestCase(NumeriqueTestCase):

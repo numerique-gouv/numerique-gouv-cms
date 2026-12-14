@@ -222,7 +222,7 @@ class CustomRecentEntriesStructValue(RecentEntriesStructValue):
             # Keep the events index ordering (upcoming events, by start date)
             posts = index_page.posts
 
-        # NumeriqueBlogEntryPage has no categories nor tags: these filters only apply to events
+        # NumeriqueBlogEntryPage has no categories, tags nor authors: these filters only apply to events
         if not is_blog:
             category_filter = self.get("category_filter")
             if category_filter:
@@ -232,17 +232,17 @@ class CustomRecentEntriesStructValue(RecentEntriesStructValue):
             if tag_filter:
                 posts = posts.filter(tags=tag_filter)
 
+            author_filter = self.get("author_filter")
+            if author_filter:
+                posts = posts.filter(authors=author_filter)
+
+            source_filter = self.get("source_filter")
+            if source_filter:
+                posts = posts.filter(authors__organization=source_filter)
+
         page_tag_filter = self.get("page_tag_filter")
         if page_tag_filter:
             posts = posts.filter(page_tags=page_tag_filter)
-
-        author_filter = self.get("author_filter")
-        if author_filter:
-            posts = posts.filter(authors=author_filter)
-
-        source_filter = self.get("source_filter")
-        if source_filter:
-            posts = posts.filter(authors__organization=source_filter)
 
         entries_count = self.get("entries_count")
         return posts[:entries_count]
@@ -270,15 +270,14 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
         value_class = CustomRecentEntriesStructValue
         # Only the blocks listed here are displayed in the admin: the inherited layout misses page_tag_filter.
         # The order must match the current one (page_tag_filter last), or the StreamField definition changes.
-        # category_filter and tag_filter are hidden: NumeriqueBlogEntryPage has no categories nor tags.
+        # category_filter, tag_filter, author_filter and source_filter are hidden:
+        # NumeriqueBlogEntryPage has no categories, tags nor authors.
         form_layout = BlockGroup(
             children=[
                 "title",
                 "heading_tag",
                 "blog",
                 "entries_count",
-                "author_filter",
-                "source_filter",
                 "show_filters",
                 BlockGroup(children=["see_all_button_text", "is_see_all_link_filtered"], heading=_("Block buttons")),
                 "page_tag_filter",

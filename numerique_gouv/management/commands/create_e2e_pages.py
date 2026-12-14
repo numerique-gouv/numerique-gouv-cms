@@ -109,12 +109,10 @@ class Command(BaseCommand):
             post = self.get_or_create_page(
                 self.blog_index, NumeriqueBlogEntryPage, slug, title=title, date=date.replace(tzinfo=PARIS_TZ)
             )
-            relations = {"organizations": [self.dinum]}
             if category == "area_cloud":
-                relations["major_areas"] = [self.area_cloud]
+                self.add_relations(post, major_areas=[self.area_cloud])
             else:
-                relations["page_tags"] = [getattr(self, category)]
-            self.add_relations(post, **relations)
+                self.add_relations(post, page_tags=[getattr(self, category)])
 
     def create_offers(self):
         self.offers_index = self.get_or_create_page(

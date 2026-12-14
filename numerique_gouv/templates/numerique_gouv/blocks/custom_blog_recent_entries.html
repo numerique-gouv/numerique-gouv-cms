@@ -5,39 +5,6 @@
     <{{ value.heading_tag|default:"h2" }}>{{ value.title }}</{{ value.heading_tag|default:"h2" }}>
   {% endif %}
 
-  {% if value.show_filters %}
-
-    {% if value.author_filter and value.blog.get_authors.count %}
-      <div class="fr-my-3w">
-        <{{ value.sub_heading_tag }} class="fr-h6">{% translate "Filter by author" %}</{{ value.sub_heading_tag }}>
-        <ul class="fr-tags-group">
-          {% for author in value.blog.get_authors %}
-            <li>
-              <a class="fr-tag"
-                 href="{% pageurl value.blog %}{% toggle_url_filter author=author filters_dict=value.current_filters %}"
-                 {% if author == value.author_filter %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>{{ author.name }}</a>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-    {% endif %}
-
-    {% if value.source_filter and value.blog.get_sources.count %}
-      <div class="fr-my-3w">
-        <{{ value.sub_heading_tag }} class="fr-h6">{% translate "Filter by source" %}</{{ value.sub_heading_tag }}>
-        <ul class="fr-tags-group">
-          {% for source in value.blog.get_sources %}
-            <li>
-              <a class="fr-tag"
-                 href="{% pageurl value.blog %}{% toggle_url_filter source=source filters_dict=value.current_filters %}"
-                 {% if source == value.source_filter %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>{{ source.name }}</a>
-            </li>
-          {% endfor %}
-        </ul>
-      </div>
-    {% endif %}
-  {% endif %}
-
   <div class="fr-grid-row fr-grid-row--gutters fr-mb-3w">
     {% for post in value.posts %}
       <div class="fr-col {% if value.posts|length == 2 %}fr-col-md-6{% elif value.posts|length == 3 %}fr-col-md-4{% else %}fr-col-md-3{% endif %}">
