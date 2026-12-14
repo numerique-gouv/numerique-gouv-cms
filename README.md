@@ -44,7 +44,7 @@ L’app **numerique_gouv** contient ce qui est propre à numerique.gouv.fr :
 - les types de page du site : `NumeriquePage`, `HubPages`, offres (`OffersIndexPage`, `OffersEntryPage`), produits (`ProductsIndexPage`, `ProductsEntryPage`), et les variantes des pages de blog, d’événements et de catalogue de Sites Conformes ;
 - les blocs, templates et templatetags associés ;
 - les fichiers statiques propres au site (CSS, JS, images), dans `numerique_gouv/static/numerique_gouv/`. Les fichiers statiques de base, dont la librairie TarteaucitronJS (gestion des cookies tiers), sont fournis par Sites Conformes ;
-- des commandes de gestion : `import_numerique_pages`, `import_numerique_files`, `create_e2e_pages`, `set_s3_cache_control`.
+- des commandes de gestion : `create_e2e_pages`, `set_s3_cache_control`.
 
 ### Surcharges
 

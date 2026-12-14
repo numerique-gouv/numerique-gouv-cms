@@ -6,7 +6,6 @@ from sites_conformes.blog.models import Category
 
 from numerique_gouv.models import (
     HubPages,
-    MajorArea,
     NumeriqueBlogEntryPage,
     NumeriqueBlogIndexPage,
     NumeriqueCatalogIndexPage,
@@ -25,7 +24,7 @@ from numerique_gouv.tests.base import NumeriqueTestCase
 class BaseCategoryTestCase(NumeriqueTestCase):
     def test_str_returns_name(self):
         self.assertEqual(str(self.tag_ia), "Intelligence artificielle")
-        self.assertEqual(str(self.area_cloud), "Cloud")
+        self.assertEqual(str(self.audience_agents), "Agents publics")
 
 
 class NumeriquePageTestCase(NumeriqueTestCase):
@@ -190,14 +189,13 @@ class NumeriqueBlogTestCase(NumeriqueTestCase):
         )
         now = timezone.now()
         self.oldest = self.add_post("Article ancien", now - timedelta(days=30), tags=[self.tag_ia])
-        self.middle = self.add_post("Article moyen", now - timedelta(days=10), areas=[self.area_cloud])
+        self.middle = self.add_post("Article moyen", now - timedelta(days=10), tags=[self.tag_data])
         self.newest = self.add_post("Article récent", now, audiences=[self.audience_agents])
         self.draft = self.add_post("Article brouillon", now, live=False, tags=[self.tag_unused])
 
-    def add_post(self, title, date, tags=None, areas=None, audiences=None, **kwargs):
+    def add_post(self, title, date, tags=None, audiences=None, **kwargs):
         post = self.add_page(self.index, NumeriqueBlogEntryPage, title=title, date=date, **kwargs)
         post.page_tags.add(*(tags or []))
-        post.major_areas.add(*(areas or []))
         post.target_audiences.add(*(audiences or []))
         post.save()
         return post
@@ -216,7 +214,7 @@ class NumeriqueBlogTestCase(NumeriqueTestCase):
     def test_index_renders_filter_links(self):
         response = self.client.get(self.index.url)
         self.assertContains(response, f'href="{self.index.url}?page_tag=ia"')
-        self.assertContains(response, f'href="{self.index.url}?major_area={self.area_cloud.slug}"')
+        self.assertContains(response, f'href="{self.index.url}?page_tag=donnees"')
         self.assertNotContains(response, "?organization=")
 
     def test_post_has_no_organization_link(self):
@@ -246,25 +244,19 @@ class NumeriqueBlogTestCase(NumeriqueTestCase):
         self.assertEqual(list(context["posts"]), [self.oldest])
         self.assertEqual(context["current_page_tag"], self.tag_ia)
 
-    def test_filter_by_major_area(self):
-        context = self.get_context(major_area="cloud")
-        self.assertEqual(list(context["posts"]), [self.middle])
-        self.assertEqual(context["current_major_area"], self.area_cloud)
-
     def test_filter_by_target_audience(self):
         context = self.get_context(target_audience="agents_public")
         self.assertEqual(list(context["posts"]), [self.newest])
         self.assertEqual(context["current_target_audience"], self.audience_agents)
 
     def test_unknown_filter_returns_404(self):
-        for param in ["page_tag", "major_area", "target_audience"]:
+        for param in ["page_tag", "target_audience"]:
             with self.subTest(param=param):
                 response = self.client.get(self.index.url, {param: "inconnu"})
                 self.assertEqual(response.status_code, 404)
 
     def test_filter_lists_only_contain_used_values(self):
-        self.assertEqual(list(self.index.get_page_tags()), [self.tag_ia])
-        self.assertEqual(list(self.index.get_major_areas()), [self.area_cloud])
+        self.assertEqual(list(self.index.get_page_tags()), [self.tag_data, self.tag_ia])
 
 
 class HubPagesTestCase(NumeriqueTestCase):
@@ -278,7 +270,6 @@ class HubPagesTestCase(NumeriqueTestCase):
         for i in range(4):
             post = self.add_page(self.blog_index, NumeriqueBlogEntryPage, title=f"Article {i}")
             post.page_tags.add(self.tag_ia)
-            post.major_areas.add(self.area_cloud)
             post.save()
             self.posts.append(post)
         self.untagged_post = self.add_page(self.blog_index, NumeriqueBlogEntryPage, title="Article sans tag")
@@ -314,7 +305,6 @@ class HubPagesTestCase(NumeriqueTestCase):
 
     def test_get_entries_by_other_sources(self):
         cases = [
-            ("major_area", {"major_area": self.area_cloud}, "blog", 3),
             ("organization", {"organization": self.dinum}, "offers", 1),
             # Blog posts have no organization
             ("organization", {"organization": self.dinum}, "blog", 0),
@@ -367,14 +357,14 @@ class HubPagesTestCase(NumeriqueTestCase):
         self.assertEqual(set(response.context["posts"]), set(self.posts[:3]))
 
     def test_see_all_news_link_when_few_news(self):
-        self.hub.content_source = "major_area"
-        self.hub.major_area = self.area_unused
+        self.hub.content_source = "page_tag"
+        self.hub.page_tag = self.tag_unused
         self.hub.save()
         # No news at all: the news section is hidden
         response = self.client.get(self.hub.url)
         self.assertNotContains(response, "/actualites/?")
 
-        self.posts[0].major_areas.add(self.area_unused)
+        self.posts[0].page_tags.add(self.tag_unused)
         self.posts[0].save()
         response = self.client.get(self.hub.url)
         self.assertNotContains(response, "/actualites/?")
@@ -448,9 +438,8 @@ class NumeriqueCatalogIndexPageTestCase(NumeriqueTestCase):
 
 class CategorySnippetsTestCase(NumeriqueTestCase):
     def test_slugs_are_unique(self):
-        for model in [PageTag, MajorArea]:
-            with self.subTest(model=model.__name__), self.assertRaises(IntegrityError), transaction.atomic():
-                model.objects.create(name="Doublon", slug="cloud" if model is MajorArea else "ia")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PageTag.objects.create(name="Doublon", slug="ia")
 
 
 class NumeriqueBlogYearAndRoutesTestCase(NumeriqueTestCase):

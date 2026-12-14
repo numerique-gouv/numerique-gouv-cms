@@ -24,7 +24,7 @@
         <p>
           Publié le <a href="{% pageurl page.get_parent %}{% numerique_toggle_url_filter year=page.date.year %}">{{ page.date |date:'l j F Y' }}</a>
         </p>
-        {% if page.page_tags.all or page.major_areas.all or page.target_audiences.all %}
+        {% if page.page_tags.all or page.target_audiences.all %}
           <ul class="list-unstyled">
             {% if page.page_tags.all %}
               <li>
@@ -33,19 +33,6 @@
                   {% for page_tag in page.page_tags.all %}
                     <li>
                       <p class="fr-badge fr-badge--{{ page_tag.color }} fr-mx-1w">{{ page_tag.name }}</p>
-                    </li>
-                  {% endfor %}
-                </ul>
-              </li>
-            {% endif %}
-            {% if page.dinum_tags.all %}
-              <li>
-                <strong>{% translate "Categories :" %}</strong>
-                <ul class="fr-tags-group">
-
-                  {% for dinum_tag in page.dinum_tags.all %}
-                    <li>
-                      <p class="fr-badge fr-badge--{{ dinum_tag.color }} fr-mx-1w">{{ dinum_tag.name }}</p>
                     </li>
                   {% endfor %}
                 </ul>

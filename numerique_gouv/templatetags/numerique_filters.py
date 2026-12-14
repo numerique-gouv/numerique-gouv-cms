@@ -32,7 +32,6 @@ def first_item_id(items):
 # Filters specific to numerique_gouv pages, on top of the ones handled by sites_conformes
 NUMERIQUE_FILTERS = FILTERS + [
     ("page_tag", "slug"),
-    ("major_area", "slug"),
     ("organization", "slug"),
     ("target_audience", "slug"),
 ]

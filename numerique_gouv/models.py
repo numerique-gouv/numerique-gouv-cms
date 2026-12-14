@@ -199,7 +199,6 @@ class OffersEntryPage(NumeriqueBasePage):
     organizations = ParentalManyToManyField(
         "sites_conformes_blog.Organization", blank=True, verbose_name=_("Organizations")
     )
-    major_areas = ParentalManyToManyField("numerique_gouv.MajorArea", blank=True, verbose_name=_("Major areas"))
     buttons = ButtonsHorizontalListBlock(label=_("Buttons"))
     text_and_cta = TextAndCTAStreamField(blank=True, verbose_name=_("Text and cta"))
 
@@ -247,7 +246,6 @@ class OffersEntryPage(NumeriqueBasePage):
                 FieldPanel("organizations"),
                 FieldPanel("page_tags"),
                 FieldPanel("target_audiences"),
-                FieldPanel("major_areas"),
                 FieldPanel("text_and_cta"),
             ],
             heading=_("Header"),
@@ -319,7 +317,6 @@ class ProductsEntryPage(NumeriqueBasePage):
         "numerique_gouv.TargetAudience", blank=True, verbose_name=_("Target Audiences")
     )
     page_tags = ParentalManyToManyField("numerique_gouv.PageTag", blank=True, verbose_name=_("Page tags"))
-    major_areas = ParentalManyToManyField("numerique_gouv.MajorArea", blank=True, verbose_name=_("Major areas"))
     organizations = ParentalManyToManyField(
         "sites_conformes_blog.Organization", blank=True, verbose_name=_("Organizations")
     )
@@ -347,7 +344,6 @@ class ProductsEntryPage(NumeriqueBasePage):
         FieldPanel("the_service"),
         FieldPanel("the_problem"),
         FieldPanel("organizations"),
-        FieldPanel("major_areas"),
         FieldPanel("page_tags"),
         FieldPanel("image"),
         FieldPanel("image_alt"),
@@ -427,11 +423,8 @@ class ProductsIndexPage(NumeriqueBasePage):
 
 class NumeriqueBlogEntryPage(HeroHeaderMixin, AbstractBlogEntryPage):
     # Swapped in for the Sites Conformes BlogEntryPage (SF_BLOGENTRYPAGE_MODEL). It has no tags nor blog
-    # categories: the numerique.gouv.fr pages use page_tags, major_areas and target_audiences.
+    # categories: the numerique.gouv.fr pages use page_tags and target_audiences.
     # The inherited authors field is hidden: posts have no author.
-    major_areas = ParentalManyToManyField(
-        "numerique_gouv.MajorArea", blank=True, verbose_name=_("Major Areas of Actions")
-    )
     page_tags = ParentalManyToManyField("numerique_gouv.PageTag", blank=True, verbose_name=_("Page tags"))
     target_audiences = ParentalManyToManyField(
         "numerique_gouv.TargetAudience", blank=True, verbose_name=_("Target Audiences")
@@ -461,7 +454,6 @@ class NumeriqueBlogEntryPage(HeroHeaderMixin, AbstractBlogEntryPage):
         MultiFieldPanel(
             [
                 FieldPanel("page_tags"),
-                FieldPanel("major_areas"),
                 FieldPanel("target_audiences"),
             ],
             heading=_("Tags and Categories"),
@@ -483,7 +475,7 @@ class NumeriqueBlogIndexPage(BlogIndexPage):
     @property
     def posts(self):
         posts = NumeriqueBlogEntryPage.objects.descendant_of(self).live()
-        posts = posts.select_related("owner").prefetch_related("major_areas", "page_tags", "date__year")
+        posts = posts.select_related("owner").prefetch_related("page_tags", "date__year")
         return posts
 
     def feed_posts(self, feed, request):
@@ -505,7 +497,6 @@ class NumeriqueBlogIndexPage(BlogIndexPage):
         self,
         request,
         page_tag=None,
-        major_area=None,
         year=None,
         target_audience=None,
         *args,
@@ -519,12 +510,6 @@ class NumeriqueBlogIndexPage(BlogIndexPage):
         if page_tag:
             page_tag = get_object_or_404(PageTag, slug=page_tag)
             posts = posts.filter(page_tags=page_tag)
-
-        if major_area is None:
-            major_area = request.GET.get("major_area")
-        if major_area:
-            major_area = get_object_or_404(MajorArea, slug=major_area)
-            posts = posts.filter(major_areas=major_area)
 
         if target_audience is None:
             target_audience = request.GET.get("target_audience")
@@ -554,23 +539,17 @@ class NumeriqueBlogIndexPage(BlogIndexPage):
 
         context["posts"] = posts
         context["current_page_tag"] = page_tag
-        context["current_major_area"] = major_area
         context["current_target_audience"] = target_audience
         context["year"] = year
 
         # Filters
         context["page_tags"] = self.get_page_tags()
-        context["major_areas"] = self.get_major_areas()
 
         return context
 
     def get_page_tags(self) -> QuerySet:
         ids = self.posts.specific().values_list("page_tags", flat=True)
         return PageTag.objects.filter(id__in=ids).order_by("name")
-
-    def get_major_areas(self) -> QuerySet:
-        ids = self.posts.specific().values_list("major_areas", flat=True)
-        return MajorArea.objects.filter(id__in=ids).order_by("name")
 
 
 class HubPages(NumeriqueBasePage):
@@ -584,13 +563,6 @@ class HubPages(NumeriqueBasePage):
     display_products = models.BooleanField(default=True, verbose_name=_("Display products"))
     display_offers = models.BooleanField(default=True, verbose_name=_("Display offers"))
 
-    major_area = models.ForeignKey(
-        "numerique_gouv.MajorArea",
-        blank=True,
-        null=True,
-        on_delete=models.SET_NULL,
-        verbose_name=_("Major Area of Actions"),
-    )
     organization = models.ForeignKey(
         "sites_conformes_blog.Organization",
         blank=True,
@@ -614,7 +586,6 @@ class HubPages(NumeriqueBasePage):
     )
 
     CHOICES = [
-        ("major_area", _("Major Areas of Actions")),
         ("organization", _("Organizations")),
         ("page_tag", _("Page tags")),
         ("target_audience", _("Target Audiences")),
@@ -642,7 +613,6 @@ class HubPages(NumeriqueBasePage):
                 FieldPanel("display_products"),
                 FieldPanel("display_offers"),
                 FieldPanel("content_source"),
-                FieldPanel("major_area"),
                 FieldPanel("organization"),
                 FieldPanel("page_tag"),
                 FieldPanel("target_audience"),
@@ -669,9 +639,7 @@ class HubPages(NumeriqueBasePage):
         elif entry_type == "products":
             entries = ProductsEntryPage.objects.live().specific()
 
-        if self.content_source == "major_area":
-            return entries.filter(major_areas=self.major_area).order_by("-id")[:3]
-        elif self.content_source == "organization":
+        if self.content_source == "organization":
             # Blog posts have no organization
             if entry_type == "blog":
                 return entries.none()
@@ -682,9 +650,7 @@ class HubPages(NumeriqueBasePage):
             return entries.filter(target_audiences=self.target_audience).order_by("-id")[:3]
 
     def get_content_source_name(self):
-        if self.content_source == "major_area":
-            return self.major_area.name.lower()
-        elif self.content_source == "organization":
+        if self.content_source == "organization":
             return self.organization.name.lower()
         elif self.content_source == "page_tag":
             return self.page_tag.name.lower()
@@ -706,9 +672,6 @@ class NumeriqueEventsIndexPage(EventsIndexPage):
 
 
 class NumeriqueEventPage(HeroHeaderMixin, EventEntryPage):
-    major_areas = ParentalManyToManyField(
-        "numerique_gouv.MajorArea", blank=True, verbose_name=_("Major Areas of Actions")
-    )
     organizations = ParentalManyToManyField(
         "sites_conformes_blog.Organization", blank=True, verbose_name=_("Organizations")
     )
@@ -755,7 +718,6 @@ class NumeriqueEventPage(HeroHeaderMixin, EventEntryPage):
             [
                 FieldPanel("event_categories"),
                 FieldPanel("page_tags"),
-                FieldPanel("major_areas"),
                 FieldPanel("organizations"),
                 FieldPanel("target_audiences"),
             ],
@@ -850,12 +812,6 @@ class OfferTargetAudience(BaseCategory):
 
 
 @register_snippet
-class MajorArea(BaseCategory):
-    class Meta:
-        verbose_name = _("Major Area of Action")
-
-
-@register_snippet
 class Offertype(BaseCategory):
     class Meta:
         verbose_name = _("Offer Type")
@@ -865,9 +821,3 @@ class Offertype(BaseCategory):
 class TargetAudience(BaseCategory):
     class Meta:
         verbose_name = _("Target Audience")
-
-
-@register_snippet
-class DinumTag(BaseCategory):
-    class Meta:
-        verbose_name = _("Dinum Tag ( a supprimer )")
