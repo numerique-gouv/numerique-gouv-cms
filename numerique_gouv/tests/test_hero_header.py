@@ -6,6 +6,7 @@ from django.utils import timezone
 from wagtail.images import get_image_model
 from wagtail.images.tests.utils import get_test_image_file
 
+from numerique_gouv.blocks import NumeriqueStreamBlockAdapter
 from numerique_gouv.models import (
     HubPages,
     NumeriqueBlogEntryPage,
@@ -17,6 +18,7 @@ from numerique_gouv.tests.base import NumeriqueTestCase
 
 legacy_header_migration = importlib.import_module("numerique_gouv.migrations.0101_legacy_header_to_hero")
 wide_hero_migration = importlib.import_module("numerique_gouv.migrations.0102_entry_pages_wide_hero")
+legacy_entry_header_migration = importlib.import_module("numerique_gouv.migrations.0104_entry_pages_legacy_header")
 
 
 def old_hero(image=None, **kwargs):
@@ -29,6 +31,11 @@ def old_hero(image=None, **kwargs):
 def wide_hero(image, title, **kwargs):
     """A "vertical header" as created by the 0102 migration."""
     return wide_hero_migration.wide_hero_from_old_hero(old_hero(image, **kwargs), title)
+
+
+def legacy_hero(image):
+    """The former header of the entry pages, as created by the 0104 migration."""
+    return legacy_entry_header_migration.legacy_header_from_wide_hero(wide_hero(image, "Titre"), "Titre")
 
 
 class HeroHeaderTestCase(NumeriqueTestCase):
@@ -59,17 +66,14 @@ class HeroHeaderTestCase(NumeriqueTestCase):
             **kwargs,
         )
 
-    def assertHeroInContentColumn(self, response, image):
-        """
-        The vertical header is below the breadcrumb, with its title as the only <h1>.
-        Its text comes first in the HTML: the cmsfr-order__2 class displays it below the image.
-        """
+    def assertLegacyHeaderAboveTheTitle(self, response, image):
+        """The former header image is below the breadcrumb, right above the page <h1>."""
         html = response.content.decode()
-        self.assertNotContains(response, "cmsfr-hero ")
-        self.assertContains(response, "fr-content-media--sm")
-        self.assertContains(response, "cmsfr-order__2")
+        image_url = image.get_rendition("width-450").url
+        self.assertNotContains(response, "cmsfr-hero")
         self.assertTitleInHero(response, in_hero=False)
-        self.assertLess(html.index("fr-breadcrumb"), html.index(image.get_rendition("original").url))
+        self.assertLess(html.index("fr-breadcrumb"), html.index(image_url))
+        self.assertLess(html.index(image_url), html.index("<h1"))
 
     def test_blog_entry_displays_the_old_hero_banner(self):
         post = self.add_post(hero=old_hero(self.hero_image))
@@ -123,10 +127,33 @@ class HeroHeaderTestCase(NumeriqueTestCase):
         self.assertContains(response, "cmsfr-hero-media")
         self.assertLess(html.index("cmsfr-hero-media"), html.index("fr-breadcrumb"))
 
-    def test_blog_entry_displays_the_vertical_header_in_the_content_column(self):
+    def test_blog_entry_displays_the_legacy_header_above_the_title(self):
+        post = self.add_post(hero=legacy_hero(self.hero_image))
+
+        self.assertTrue(post.has_legacy_header)
+        self.assertTrue(post.show_title)
+        self.assertEqual(post.cover.id, self.hero_image.id)
+        self.assertLegacyHeaderAboveTheTitle(self.client.get(post.url), self.hero_image)
+
+    def test_blog_entry_with_the_legacy_header_can_be_saved(self):
+        post = self.add_post(hero=legacy_hero(self.hero_image))
+        post.title = "Article modifié"
+
+        post.full_clean()
+        post.save_revision().publish()
+
+        post.refresh_from_db()
+        self.assertTrue(post.has_legacy_header)
+
+    def test_blog_entry_renders_the_vertical_header_like_sites_conformes(self):
         post = self.add_post(hero=wide_hero(self.hero_image, "Article"))
 
-        self.assertHeroInContentColumn(self.client.get(post.url), self.hero_image)
+        response = self.client.get(post.url)
+
+        html = response.content.decode()
+        self.assertFalse(post.has_legacy_header)
+        self.assertLess(html.index("fr-content-media--sm"), html.index("fr-breadcrumb"))
+        self.assertTitleInHero(response, in_hero=True)
 
     def test_event_entry_displays_the_old_hero_banner(self):
         event = self.add_event(hero=old_hero(self.hero_image, header_with_title=True))
@@ -136,10 +163,22 @@ class HeroHeaderTestCase(NumeriqueTestCase):
         self.assertContains(response, self.hero_image.get_rendition("fill-1200x350").url)
         self.assertTitleInHero(response, in_hero=True)
 
-    def test_event_entry_displays_the_vertical_header_in_the_content_column(self):
-        event = self.add_event(hero=wide_hero(self.hero_image, "Événement"))
+    def test_event_entry_displays_the_legacy_header_above_the_title(self):
+        event = self.add_event(hero=legacy_hero(self.hero_image))
 
-        self.assertHeroInContentColumn(self.client.get(event.url), self.hero_image)
+        self.assertEqual(event.cover.id, self.hero_image.id)
+        self.assertLegacyHeaderAboveTheTitle(self.client.get(event.url), self.hero_image)
+
+    def test_legacy_header_is_not_offered_in_the_admin_menu(self):
+        for model in [NumeriqueBlogEntryPage, NumeriqueEventPage]:
+            with self.subTest(model=model.__name__):
+                stream_block = model._meta.get_field("hero").stream_block
+                _name, _groups, _states, meta = NumeriqueStreamBlockAdapter().js_args(stream_block)
+                self.assertIn("legacy_entry_header", stream_block.child_blocks)
+                self.assertEqual(meta["hiddenBlocks"], ["legacy_entry_header"])
+                # The block stays out of the migrations
+                _name, _path, args, _kwargs = model._meta.get_field("hero").deconstruct()
+                self.assertNotIn("legacy_entry_header", [name for name, _block in args[0]])
 
     def test_preview_image_falls_back_on_the_hero_image(self):
         post = self.add_post(hero=old_hero(self.hero_image), header_image=self.legacy_image)
@@ -316,3 +355,97 @@ class WideHeroMigrationTestCase(NumeriqueTestCase):
         self.assertEqual(len(without_hero.hero), 0)
         self.assertEqual(without_image.hero[0].block_type, "old_hero")
         self.assertEqual(hub.hero[0].block_type, "old_hero")
+
+
+class LegacyEntryHeaderMigrationTestCase(NumeriqueTestCase):
+    def setUp(self):
+        super().setUp()
+        self.image = get_image_model().objects.create(title="Image", file=get_test_image_file())
+        self.blog_index = self.add_page(self.home, NumeriqueBlogIndexPage, title="Actualités", slug="actualites")
+
+    def migrate(self):
+        legacy_entry_header_migration.migrate_entry_pages_to_legacy_header(apps, None)
+
+    def assertLegacyHeader(self, page):
+        page.refresh_from_db()
+        self.assertEqual([block.block_type for block in page.hero], ["legacy_entry_header"])
+        self.assertEqual(page.cover.id, self.image.id)
+
+    def test_blog_entry_vertical_header_becomes_the_legacy_header(self):
+        post = self.add_page(
+            self.blog_index, NumeriqueBlogEntryPage, title="Article", hero=wide_hero(self.image, "Article")
+        )
+
+        self.migrate()
+
+        self.assertLegacyHeader(post)
+
+    def test_event_entry_vertical_header_becomes_the_legacy_header(self):
+        events_index = self.add_page(self.home, NumeriqueEventsIndexPage, title="Événements", slug="evenements")
+        event = self.add_page(
+            events_index,
+            NumeriqueEventPage,
+            title="Événement",
+            event_date_start=timezone.now(),
+            event_date_end=timezone.now(),
+            hero=wide_hero(self.image, "Événement", header_cta_text="<p>Mardi 17 novembre</p>"),
+        )
+
+        self.migrate()
+
+        self.assertLegacyHeader(event)
+
+    def test_unpublished_draft_is_migrated_too(self):
+        post = self.add_page(
+            self.blog_index, NumeriqueBlogEntryPage, title="Article", hero=wide_hero(self.image, "Article")
+        )
+        post.hero = wide_hero(self.image, "Nouveau titre")
+        post.title = "Nouveau titre"
+        post.save_revision()
+
+        self.migrate()
+
+        post.refresh_from_db()
+        hero = json.loads(post.latest_revision.content["hero"])
+        self.assertEqual(hero[0]["type"], "legacy_entry_header")
+        self.assertEqual(hero[0]["value"]["image"]["image"], self.image.id)
+        self.assertEqual(post.latest_revision.as_object().hero[0].block_type, "legacy_entry_header")
+
+    def test_other_heroes_are_left_unchanged(self):
+        # A vertical header added by an editor keeps the Sites Conformes defaults (3 for the margins)
+        edited = wide_hero(self.image, "Retitré")
+        edited[0]["value"]["layout"]["top_margin"] = 3
+        other_title = self.add_page(
+            self.blog_index,
+            NumeriqueBlogEntryPage,
+            title="Autre titre",
+            slug="autre-titre",
+            hero=wide_hero(self.image, "Ancien titre"),
+        )
+        by_an_editor = self.add_page(
+            self.blog_index, NumeriqueBlogEntryPage, title="Retitré", slug="retitre", hero=edited
+        )
+        with_old_hero = self.add_page(
+            self.blog_index, NumeriqueBlogEntryPage, title="Ancien", slug="ancien", hero=old_hero(self.image)
+        )
+        hub = self.add_page(
+            self.home,
+            HubPages,
+            title="Hub",
+            slug="hub",
+            content_source="page_tag",
+            page_tag=self.tag_ia,
+            hero=wide_hero(self.image, "Hub"),
+        )
+
+        self.migrate()
+
+        for page, block_type in [
+            (other_title, "hero_text_wide_image"),
+            (by_an_editor, "hero_text_wide_image"),
+            (with_old_hero, "old_hero"),
+            (hub, "hero_text_wide_image"),
+        ]:
+            with self.subTest(page=page.title):
+                page.refresh_from_db()
+                self.assertEqual(page.hero[0].block_type, block_type)

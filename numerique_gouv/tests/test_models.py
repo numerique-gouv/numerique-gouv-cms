@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from sites_conformes.blog.models import Category
 
 from numerique_gouv.models import (
     HubPages,
@@ -494,13 +495,11 @@ class NumeriqueBlogYearAndRoutesTestCase(NumeriqueTestCase):
         self.assertEqual(list(response.context["posts"]), [self.post_2024])
         self.assertEqual(response.context["year"], 2024)
 
-    def test_malformed_year_is_ignored(self):
+    def test_malformed_year_returns_400(self):
         for year in ["abc", "²", "0", "-5", "10000"]:
             with self.subTest(year=year):
                 response = self.client.get(self.index.url, {"year": year})
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(len(response.context["posts"]), 2)
-                self.assertIsNone(response.context["year"])
+                self.assertEqual(response.status_code, 400)
 
     def test_feeds_list_numerique_posts(self):
         for route in ["rss/", "atom/"]:
@@ -510,11 +509,22 @@ class NumeriqueBlogYearAndRoutesTestCase(NumeriqueTestCase):
                 self.assertContains(response, "Article de 2024")
                 self.assertContains(response, "Article de 2025")
 
-    def test_categories_and_tags_lists(self):
+    def test_feeds_ignore_the_category_filter(self):
+        category = Category.objects.create(name="Annonces", slug="annonces")
+        response = self.client.get(self.index.url + "rss/", {"category": category.slug})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Article de 2024")
+
+    def test_feeds_list_the_latest_posts_first(self):
+        response = self.client.get(self.index.url + "rss/", {"limit": 1})
+        self.assertContains(response, "Article de 2025")
+        self.assertNotContains(response, "Article de 2024")
+
+    def test_no_categories_nor_tags_lists(self):
         for route in ["categories/", "tags/"]:
             with self.subTest(route=route):
                 response = self.client.get(self.index.url + route)
-                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.status_code, 404)
 
 
 class NumeriqueEventsRoutesTestCase(NumeriqueTestCase):

@@ -1,7 +1,7 @@
 import json
 
 from django.contrib.auth import get_user_model
-from sites_conformes.blog.models import BlogEntryPage, BlogIndexPage
+from sites_conformes.blog.models import BlogIndexPage
 from sites_conformes.core.blocks import STREAMFIELD_COMMON_BLOCKS
 from sites_conformes.events.models import EventEntryPage, EventsIndexPage
 from wagtail.models import Page
@@ -22,7 +22,7 @@ from numerique_gouv.models import (
 User = get_user_model()
 
 # numerique.gouv.fr extends the Sites Conformes blog and events body with its own blocks (see numerique_gouv/apps.py)
-EXTENDED_PAGE_CLASSES = [BlogIndexPage, BlogEntryPage, EventsIndexPage, EventEntryPage]
+EXTENDED_PAGE_CLASSES = [BlogIndexPage, NumeriqueBlogEntryPage, EventsIndexPage, EventEntryPage]
 
 
 class BlogBodyBlocksTestCase(WagtailPageTestCase):

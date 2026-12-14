@@ -569,3 +569,4 @@ SENTRY_USE_DEBUG_URL = getenv_bool("SENTRY_USE_DEBUG_URL", False)
 # Site-specific content models
 
 SF_CONTENTPAGE_MODEL = "numerique_gouv.NumeriquePage"
+SF_BLOGENTRYPAGE_MODEL = "numerique_gouv.NumeriqueBlogEntryPage"

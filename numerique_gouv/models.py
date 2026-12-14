@@ -1,16 +1,19 @@
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db import models
 from django.db.models import Case, IntegerField, QuerySet, Value, When
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext_lazy as _
 from dsfr.constants import COLOR_CHOICES_ILLUSTRATION
 from modelcluster.fields import ParentalManyToManyField
-from sites_conformes.blog.models import BlogEntryPage, BlogIndexPage, Organization
+from sites_conformes.blog.models import AbstractBlogEntryPage, BlogIndexPage, Organization
 from sites_conformes.core.blocks import ButtonsHorizontalListBlock, TextAndCTA
 from sites_conformes.core.models import CatalogIndexPage
+from sites_conformes.core.services.url_params import get_param_int, get_param_year
 from sites_conformes.events.models import EventEntryPage, EventsIndexPage
 from wagtail import blocks
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, MultiFieldPanel, ObjectList, TabbedInterface
+from wagtail.contrib.routable_page.models import path
 from wagtail.fields import StreamField
 from wagtail.images import get_image_model_string
 from wagtail.snippets.models import register_snippet
@@ -422,7 +425,9 @@ class ProductsIndexPage(NumeriqueBasePage):
         )
 
 
-class NumeriqueBlogEntryPage(HeroHeaderMixin, BlogEntryPage):
+class NumeriqueBlogEntryPage(HeroHeaderMixin, AbstractBlogEntryPage):
+    # Swapped in for the Sites Conformes BlogEntryPage (SF_BLOGENTRYPAGE_MODEL). It has no tags nor blog
+    # categories: the numerique.gouv.fr pages use page_tags, major_areas, organizations and target_audiences.
     major_areas = ParentalManyToManyField(
         "numerique_gouv.MajorArea", blank=True, verbose_name=_("Major Areas of Actions")
     )
@@ -437,6 +442,8 @@ class NumeriqueBlogEntryPage(HeroHeaderMixin, BlogEntryPage):
     parent_page_types = ["numerique_gouv.NumeriqueBlogIndexPage"]
 
     template = "numerique_gouv/blog_entry_page.html"
+
+    api_fields = [field for field in AbstractBlogEntryPage.api_fields if field.name not in ("tags", "blog_categories")]
 
     settings_panels = NumeriqueBasePage.settings_panels + [
         FieldPanel("date"),
@@ -483,6 +490,21 @@ class NumeriqueBlogIndexPage(BlogIndexPage):
         posts = posts.select_related("owner").prefetch_related("major_areas", "page_tags", "date__year")
         return posts
 
+    def feed_posts(self, feed, request):
+        # BlogIndexPage.feed_posts without its category filter: NumeriqueBlogEntryPage has no categories
+        limit = get_param_int(
+            request, "limit", default=self.feed_posts_limit, min_value=1, max_value=self.feed_posts_limit
+        )
+        for post in self.posts.order_by("-date")[:limit]:
+            feed.add_item(post.title, post.full_url, pubdate=post.date, description=post.search_description)
+        return feed
+
+    # Takes precedence over the BlogIndexPage routes: NumeriqueBlogEntryPage has no categories nor tags to list
+    @path("categories/", name="categories_list")
+    @path("tags/", name="tags_list")
+    def categories_and_tags_lists(self, request, *args, **kwargs):
+        raise Http404
+
     def get_context(
         self,
         request,
@@ -522,15 +544,8 @@ class NumeriqueBlogIndexPage(BlogIndexPage):
             posts = posts.filter(target_audiences=target_audience)
 
         if year is None:
-            year = request.GET.get("year")
-        # Ignore malformed values (e.g. "abc", "²") instead of raising an error
-        try:
-            year = int(year) if year else None
-        except (TypeError, ValueError):
-            year = None
-        # Out-of-range years would make the date__year lookup crash
-        if year is not None and not 1 <= year <= 9999:
-            year = None
+            # Malformed or out-of-range values return a 400
+            year = get_param_year(request)
         if year:
             posts = posts.filter(date__year=year)
 

@@ -1,3 +1,5 @@
+from django import forms
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from sites_conformes.core.blocks import (
     AdjustableColumnBlock,
@@ -14,9 +16,12 @@ from sites_conformes.core.blocks import (
     RecentEntriesStructValue,
     VerticalCardBlock,
 )
+from sites_conformes.core.blocks.medias import CustomImageBlock
 from sites_conformes.core.constants import HEADING_CHOICES
 from wagtail import blocks
+from wagtail.admin.telepath import register
 from wagtail.blocks import BlockGroup
+from wagtail.blocks.stream_block import StreamBlockAdapter
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.snippets.blocks import SnippetChooserBlock
 
@@ -217,16 +222,15 @@ class CustomRecentEntriesStructValue(RecentEntriesStructValue):
             # Keep the events index ordering (upcoming events, by start date)
             posts = index_page.posts
 
-        category_filter = self.get("category_filter")
-        if category_filter:
-            if is_blog:
-                posts = posts.filter(blog_categories=category_filter)
-            else:
+        # NumeriqueBlogEntryPage has no categories nor tags: these filters only apply to events
+        if not is_blog:
+            category_filter = self.get("category_filter")
+            if category_filter:
                 posts = posts.filter(event_categories=category_filter)
 
-        tag_filter = self.get("tag_filter")
-        if tag_filter:
-            posts = posts.filter(tags=tag_filter)
+            tag_filter = self.get("tag_filter")
+            if tag_filter:
+                posts = posts.filter(tags=tag_filter)
 
         page_tag_filter = self.get("page_tag_filter")
         if page_tag_filter:
@@ -266,14 +270,13 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
         value_class = CustomRecentEntriesStructValue
         # Only the blocks listed here are displayed in the admin: the inherited layout misses page_tag_filter.
         # The order must match the current one (page_tag_filter last), or the StreamField definition changes.
+        # category_filter and tag_filter are hidden: NumeriqueBlogEntryPage has no categories nor tags.
         form_layout = BlockGroup(
             children=[
                 "title",
                 "heading_tag",
                 "blog",
                 "entries_count",
-                "category_filter",
-                "tag_filter",
                 "author_filter",
                 "source_filter",
                 "show_filters",
@@ -375,3 +378,46 @@ STREAMFIELD_NUMERIQUE_BLOCKS = [
     ("item_grid", CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))),
     ("slider", Slider(label=_("Slider"), group=_("Numerique components"))),
 ]
+
+
+class LegacyEntryHeaderBlock(blocks.StructBlock):
+    """
+    Former header of the blog and event entry pages: their header image, displayed above the title.
+    Kept for the existing pages only: hidden from the admin "+" menu (see numerique_gouv/apps.py).
+    """
+
+    image = CustomImageBlock(label=_("Image"))
+
+    class Meta:
+        icon = "image"
+        template = "numerique_gouv/blocks/legacy_entry_header.html"
+
+
+LEGACY_ENTRY_HEADER = "legacy_entry_header"
+LEGACY_ENTRY_HEADER_BLOCKS = [(LEGACY_ENTRY_HEADER, LegacyEntryHeaderBlock(label=_("Former numerique.gouv header")))]
+
+
+class NumeriqueStreamBlock(blocks.StreamBlock):
+    """
+    StreamBlock whose `hidden_blocks` are not offered in the admin "+" menu.
+    Existing blocks of these types are still displayed and editable.
+    """
+
+    class Meta:
+        hidden_blocks = ()
+
+
+class NumeriqueStreamBlockAdapter(StreamBlockAdapter):
+    js_constructor = "numerique_gouv.blocks.StreamBlock"
+
+    def js_args(self, block):
+        name, grouped_child_blocks, initial_child_states, meta = super().js_args(block)
+        meta["hiddenBlocks"] = list(block.meta.hidden_blocks)
+        return [name, grouped_child_blocks, initial_child_states, meta]
+
+    @cached_property
+    def media(self):
+        return super().media + forms.Media(js=["numerique_gouv/js/stream-block.js"])
+
+
+register(NumeriqueStreamBlockAdapter(), NumeriqueStreamBlock)

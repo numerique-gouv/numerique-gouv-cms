@@ -13,8 +13,8 @@
       </div>
       <div class="fr-grid-row fr-grid-row--center fr-mb-3w">
         <div class="fr-col fr-col-md-8">
-          {% if page.hero_in_content_column %}
-            <div class="ng-entry-hero">{% include "sites_conformes_core/blocks/heading.html" %}</div>
+          {% if page.has_legacy_header %}
+            {% include_block page.hero %}
           {% endif %}
           {% if page.show_title %}
             <h1>

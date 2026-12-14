@@ -1,0 +1,10 @@
+{% load wagtailimages_tags %}
+{% comment %}
+  Former header of the blog and event entry pages, displayed in the content column above the title
+{% endcomment %}
+<div>
+  {% image value.image width-450 as header_image %}
+  <img class="ng-image-max-100"
+       src="{{ header_image.full_url }}"
+       alt="{% if not value.image.decorative %}{{ value.image.contextual_alt_text }}{% endif %}" />
+</div>
