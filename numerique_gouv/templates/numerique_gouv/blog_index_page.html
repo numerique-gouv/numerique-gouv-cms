@@ -29,22 +29,6 @@
                       aria-expanded="false">{% translate "Filters" %}</button>
               <div class="fr-collapse" id="fr-sidemenu-wrapper-{{ page.slug }}">
                 <h2 class="fr-sidemenu__title fr-h6" id="fr-sidemenu-title">{% translate "Filters" %}</h2>
-                {% if major_areas %}
-                  <div class="fr-my-3w">
-                    <h3 class="fr-text--lg">{% translate "Filter by major area" %}</h3>
-                    <ul class="fr-tags-group fr-mt-2w">
-                      {% for major_area in major_areas %}
-                        <li>
-                          <a class="fr-tag"
-                             href="{% pageurl page %}{% numerique_toggle_url_filter major_area=major_area %}"
-                             {% if major_area.id == current_major_area.id %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
-                            {{ major_area }}
-                          </a>
-                        </li>
-                      {% endfor %}
-                    </ul>
-                  </div>
-                {% endif %}
                 {% if page_tags %}
                   <div class="fr-my-3w">
                     <h3 class="fr-text--lg">{% translate "Filter by page tag" %}</h3>
@@ -55,22 +39,6 @@
                              href="{% pageurl page %}{% numerique_toggle_url_filter page_tag=page_tag %}"
                              {% if page_tag.id == current_page_tag.id %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
                             {{ page_tag }}
-                          </a>
-                        </li>
-                      {% endfor %}
-                    </ul>
-                  </div>
-                {% endif %}
-                {% if organizations %}
-                  <div class="fr-my-3w">
-                    <h3 class="fr-text--lg">{% translate "Filter organization" %}</h3>
-                    <ul class="fr-tags-group fr-mt-2w">
-                      {% for organization in organizations %}
-                        <li>
-                          <a class="fr-tag"
-                             href="{% pageurl page %}{% numerique_toggle_url_filter organization=organization %}"
-                             {% if organization.id == current_organization.id %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
-                            {{ organization }}
                           </a>
                         </li>
                       {% endfor %}

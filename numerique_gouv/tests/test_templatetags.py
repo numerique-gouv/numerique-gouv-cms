@@ -60,10 +60,10 @@ class NumeriqueToggleUrlFilterTestCase(SimpleTestCase):
         self.assertEqual(numerique_toggle_url_filter(self.get_context(), page_tag=tag), "?page_tag=ia")
 
     def test_keeps_other_filters(self):
-        area = SimpleNamespace(slug="cloud")
+        audience = SimpleNamespace(slug="citoyens")
         self.assertEqual(
-            numerique_toggle_url_filter(self.get_context("?page_tag=ia"), major_area=area),
-            "?page_tag=ia&major_area=cloud",
+            numerique_toggle_url_filter(self.get_context("?page_tag=ia"), target_audience=audience),
+            "?page_tag=ia&target_audience=citoyens",
         )
 
     def test_removes_active_filter(self):

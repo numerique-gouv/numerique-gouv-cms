@@ -16,6 +16,7 @@ from sites_conformes.core.blocks import (
     RecentEntriesStructValue,
     VerticalCardBlock,
 )
+from sites_conformes.core.blocks.layout import TabBlock, TabsBlock
 from sites_conformes.core.blocks.medias import CustomImageBlock
 from sites_conformes.core.constants import HEADING_CHOICES
 from wagtail import blocks
@@ -131,6 +132,82 @@ class CustomTitleBlock(blocks.StructBlock):
         label = "Title"
 
 
+class CustomRecentEntriesStructValue(RecentEntriesStructValue):
+    def posts(self):
+        index_page = self.get("index_page")
+        is_blog = not index_page
+
+        if is_blog:
+            index_page = self.get("blog")
+            # NumeriqueBlogIndexPage.posts is not ordered: show the latest posts first
+            posts = index_page.posts.order_by("-date")
+        else:
+            # Keep the events index ordering (upcoming events, by start date)
+            posts = index_page.posts
+
+        # NumeriqueBlogEntryPage has no categories, tags nor authors: these filters only apply to events
+        if not is_blog:
+            category_filter = self.get("category_filter")
+            if category_filter:
+                posts = posts.filter(event_categories=category_filter)
+
+            tag_filter = self.get("tag_filter")
+            if tag_filter:
+                posts = posts.filter(tags=tag_filter)
+
+            author_filter = self.get("author_filter")
+            if author_filter:
+                posts = posts.filter(authors=author_filter)
+
+            source_filter = self.get("source_filter")
+            if source_filter:
+                posts = posts.filter(authors__organization=source_filter)
+
+        page_tag_filter = self.get("page_tag_filter")
+        if page_tag_filter:
+            posts = posts.filter(page_tags=page_tag_filter)
+
+        entries_count = self.get("entries_count")
+        return posts[:entries_count]
+
+    def current_filters(self) -> dict:
+        filters = super().current_filters()
+
+        page_tag_filter = self.get("page_tag_filter")
+        if page_tag_filter:
+            filters["page_tag"] = page_tag_filter.slug
+
+        return filters
+
+
+class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
+    blog = blocks.PageChooserBlock(label=_("Blog"), page_type="numerique_gouv.NumeriqueBlogIndexPage")
+    entries_count = blocks.IntegerBlock(
+        label=_("Number of entries"), required=False, min_value=1, max_value=12, default=3
+    )
+    page_tag_filter = SnippetChooserBlock("numerique_gouv.PageTag", label=_("Filter by tag"), required=False)
+
+    class Meta:
+        icon = "placeholder"
+        template = "numerique_gouv/blocks/custom_blog_recent_entries.html"
+        value_class = CustomRecentEntriesStructValue
+        # Only the blocks listed here are displayed in the admin: the inherited layout misses page_tag_filter.
+        # The order must match the current one (page_tag_filter last), or the StreamField definition changes.
+        # category_filter, tag_filter, author_filter and source_filter are hidden:
+        # NumeriqueBlogEntryPage has no categories, tags nor authors.
+        form_layout = BlockGroup(
+            children=[
+                "title",
+                "heading_tag",
+                "blog",
+                "entries_count",
+                "show_filters",
+                BlockGroup(children=["see_all_button_text", "is_see_all_link_filtered"], heading=_("Block buttons")),
+                "page_tag_filter",
+            ],
+        )
+
+
 class CustomColumnBlock(ColumnBlock):
     title = CustomTitleBlock(label=_("Title"), group=_("Numerique components"))
     html = blocks.RawHTMLBlock(
@@ -143,6 +220,16 @@ class CustomColumnBlock(ColumnBlock):
     )
     horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
     item_grid = ItemGridBlock(label=_("Item grid"), group=_("Page structure"))
+    # Overrides the stock block, which cannot list NumeriqueBlogEntryPage posts
+    blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
+
+
+class CustomTabBlock(TabBlock):
+    content = CustomColumnBlock(label=_("Content"))
+
+
+class CustomTabsBlock(TabsBlock):
+    tabs = CustomTabBlock(label=_("Tab"), min_num=1, max_num=15)
 
 
 class CustomAdjustableColumnBlock(AdjustableColumnBlock):
@@ -182,6 +269,7 @@ class CustomMultiColumnsBlock(MultiColumnsBlock):
     )
     horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
     stylized_column = StylizedColumn(label=_("Stylized column"), group=_("Numerique components"))
+    blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
 
 
 class CustomMultiColumnsWithTitleBlock(MultiColumnsWithTitleBlock):
@@ -207,83 +295,6 @@ class CustomItemGridBlock(ItemGridBlock):
     class Meta:
         # Adds a "Voir plus" button when there are more items than numbers_items_to_display
         template = "numerique_gouv/blocks/item_grid.html"
-
-
-class CustomRecentEntriesStructValue(RecentEntriesStructValue):
-    def posts(self):
-        index_page = self.get("index_page")
-        is_blog = not index_page
-
-        if is_blog:
-            index_page = self.get("blog")
-            # NumeriqueBlogIndexPage.posts is not ordered: show the latest posts first
-            posts = index_page.posts.order_by("-date")
-        else:
-            # Keep the events index ordering (upcoming events, by start date)
-            posts = index_page.posts
-
-        # NumeriqueBlogEntryPage has no categories nor tags: these filters only apply to events
-        if not is_blog:
-            category_filter = self.get("category_filter")
-            if category_filter:
-                posts = posts.filter(event_categories=category_filter)
-
-            tag_filter = self.get("tag_filter")
-            if tag_filter:
-                posts = posts.filter(tags=tag_filter)
-
-        page_tag_filter = self.get("page_tag_filter")
-        if page_tag_filter:
-            posts = posts.filter(page_tags=page_tag_filter)
-
-        author_filter = self.get("author_filter")
-        if author_filter:
-            posts = posts.filter(authors=author_filter)
-
-        source_filter = self.get("source_filter")
-        if source_filter:
-            posts = posts.filter(authors__organization=source_filter)
-
-        entries_count = self.get("entries_count")
-        return posts[:entries_count]
-
-    def current_filters(self) -> dict:
-        filters = super().current_filters()
-
-        page_tag_filter = self.get("page_tag_filter")
-        if page_tag_filter:
-            filters["page_tag"] = page_tag_filter.slug
-
-        return filters
-
-
-class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
-    blog = blocks.PageChooserBlock(label=_("Blog"), page_type="numerique_gouv.NumeriqueBlogIndexPage")
-    entries_count = blocks.IntegerBlock(
-        label=_("Number of entries"), required=False, min_value=1, max_value=12, default=3
-    )
-    page_tag_filter = SnippetChooserBlock("numerique_gouv.PageTag", label=_("Filter by tag"), required=False)
-
-    class Meta:
-        icon = "placeholder"
-        template = "numerique_gouv/blocks/custom_blog_recent_entries.html"
-        value_class = CustomRecentEntriesStructValue
-        # Only the blocks listed here are displayed in the admin: the inherited layout misses page_tag_filter.
-        # The order must match the current one (page_tag_filter last), or the StreamField definition changes.
-        # category_filter and tag_filter are hidden: NumeriqueBlogEntryPage has no categories nor tags.
-        form_layout = BlockGroup(
-            children=[
-                "title",
-                "heading_tag",
-                "blog",
-                "entries_count",
-                "author_filter",
-                "source_filter",
-                "show_filters",
-                BlockGroup(children=["see_all_button_text", "is_see_all_link_filtered"], heading=_("Block buttons")),
-                "page_tag_filter",
-            ],
-        )
 
 
 class Slider(blocks.StructBlock):
@@ -331,6 +342,7 @@ class CustomFullWidthBlock(FullWidthBlock):
     custom_item_grid = CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
     slider = Slider(label=_("Slider"), group=_("Numerique components"))
+    tabs = CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))
 
 
 class CustomFullWidthBackgroundBlock(FullWidthBackgroundBlock):
@@ -377,6 +389,7 @@ STREAMFIELD_NUMERIQUE_BLOCKS = [
     ),
     ("item_grid", CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))),
     ("slider", Slider(label=_("Slider"), group=_("Numerique components"))),
+    ("tabs", CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))),
 ]
 
 

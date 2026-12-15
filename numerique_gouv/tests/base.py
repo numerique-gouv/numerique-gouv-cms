@@ -3,7 +3,7 @@ from sites_conformes.blog.models import Organization
 from wagtail.models import Page
 from wagtail.test.utils import WagtailPageTestCase
 
-from numerique_gouv.models import MajorArea, Offertype, PageTag, TargetAudience
+from numerique_gouv.models import Offertype, PageTag, TargetAudience
 
 User = get_user_model()
 
@@ -20,9 +20,6 @@ class NumeriqueTestCase(WagtailPageTestCase):
         self.tag_ia = PageTag.objects.create(name="Intelligence artificielle", slug="ia")
         self.tag_data = PageTag.objects.create(name="Données", slug="donnees")
         self.tag_unused = PageTag.objects.create(name="Tag inutilisé", slug="tag-inutilise")
-
-        self.area_cloud = MajorArea.objects.create(name="Cloud", slug="cloud")
-        self.area_unused = MajorArea.objects.create(name="Axe inutilisé", slug="axe-inutilise")
 
         self.audience_agents = TargetAudience.objects.create(name="Agents publics", slug="agents_public")
         self.audience_citizens = TargetAudience.objects.create(name="Citoyens", slug="citoyens")

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 09:17+0100\n"
+"POT-Creation-Date: 2026-12-14 18:25+0100\n"
 "PO-Revision-Date: 2026-11-18 12:22+0100\n"
 "Last-Translator: Sylvain Boissel <sylvain@boissel.dev>\n"
 "Language-Team: \n"
@@ -284,9 +284,6 @@ msgstr "Public cible"
 msgid "Organizations"
 msgstr "Émetteur"
 
-msgid "Major areas"
-msgstr "Grands domaines d’action"
-
 msgid "Buttons"
 msgstr "Boutons"
 
@@ -400,9 +397,6 @@ msgstr "Page produit"
 msgid "Products index"
 msgstr "Index produits à impact"
 
-msgid "Major Areas of Actions"
-msgstr "Grands domaines d’action"
-
 msgid "Scheduled publishing"
 msgstr "Publication programmée"
 
@@ -426,9 +420,6 @@ msgstr "Afficher les produits"
 
 msgid "Display offers"
 msgstr "Afficher les offres"
-
-msgid "Major Area of Actions"
-msgstr "Grands domaines d’action"
 
 msgid "Content Source"
 msgstr "Source du contenu"
@@ -466,20 +457,8 @@ msgstr "Thématique numérique"
 msgid "Offer Target Audience ( a supprimer )"
 msgstr "Offres - Publics cible ( a supprimer )"
 
-msgid "Major Area of Action"
-msgstr "Grands domaines d’action"
-
 msgid "Offer Type"
 msgstr "Offres - Type"
-
-msgid "Dinum Tag ( a supprimer )"
-msgstr "Offres - Tags dinum ( a supprimer )"
-
-msgid "Filter by author"
-msgstr "Filtrer par auteur"
-
-msgid "Filter by source"
-msgstr "Filtrer par source"
 
 msgid "No article found."
 msgstr "Pas d’actualité trouvée."
@@ -495,6 +474,12 @@ msgstr "Voir toutes les actualités"
 
 msgid "Filter by category"
 msgstr "Filtrer par catégorie"
+
+msgid "Filter by author"
+msgstr "Filtrer par auteur"
+
+msgid "Filter by source"
+msgstr "Filtrer par source"
 
 msgid "See all events"
 msgstr "Voir tous les événements"
@@ -543,29 +528,17 @@ msgstr "Suivant"
 msgid "Themes :"
 msgstr "Thématiques :"
 
-msgid "Categories :"
-msgstr "Catégories :"
-
 msgid "Filters"
 msgstr "Filtres"
 
-msgid "Filter by major area"
-msgstr "Filtrer par domaine d’action"
-
 msgid "Filter by page tag"
 msgstr "Filtrer par thématique numérique"
-
-msgid "Filter organization"
-msgstr "Filtrer par émetteur"
 
 msgid "Posts"
 msgstr "Articles"
 
 msgid "Thématiques :"
 msgstr "Thématiques :"
-
-msgid "Catégories :"
-msgstr "Catégories :"
 
 msgid "Posted by:"
 msgstr "Posté par :"
@@ -650,3 +623,30 @@ msgstr "Autres services en accélération et Startups d’État"
 
 msgid "Discover"
 msgstr "Découvrir"
+
+#~ msgid "Major areas"
+#~ msgstr "Grands domaines d’action"
+
+#~ msgid "Major Areas of Actions"
+#~ msgstr "Grands domaines d’action"
+
+#~ msgid "Major Area of Actions"
+#~ msgstr "Grands domaines d’action"
+
+#~ msgid "Major Area of Action"
+#~ msgstr "Grands domaines d’action"
+
+#~ msgid "Dinum Tag ( a supprimer )"
+#~ msgstr "Offres - Tags dinum ( a supprimer )"
+
+#~ msgid "Categories :"
+#~ msgstr "Catégories :"
+
+#~ msgid "Filter by major area"
+#~ msgstr "Filtrer par domaine d’action"
+
+#~ msgid "Filter organization"
+#~ msgstr "Filtrer par émetteur"
+
+#~ msgid "Catégories :"
+#~ msgstr "Catégories :"

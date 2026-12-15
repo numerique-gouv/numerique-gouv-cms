@@ -13,7 +13,6 @@ from wagtail.models import Page
 
 from numerique_gouv.models import (
     HubPages,
-    MajorArea,
     NumeriqueBlogEntryPage,
     NumeriqueBlogIndexPage,
     NumeriquePage,
@@ -64,7 +63,6 @@ class Command(BaseCommand):
 
         self.tag_ia = get_or_create(PageTag, "ia", "Intelligence artificielle")
         self.tag_data = get_or_create(PageTag, "donnees", "Données")
-        self.area_cloud = get_or_create(MajorArea, "cloud", "Cloud")
         self.audience_agents = get_or_create(TargetAudience, "agents_public", "Agents publics")
         self.audience_citizens = get_or_create(TargetAudience, "citoyens", "Citoyens")
         self.audience_companies = get_or_create(TargetAudience, "entreprises", "Entreprises")
@@ -101,20 +99,15 @@ class Command(BaseCommand):
 
         posts = [
             ("lancement-offre-ia", "Lancement de l’offre d’accompagnement IA", datetime(2025, 3, 12), "tag_ia"),
-            ("nouvelle-strategie-cloud", "Nouvelle stratégie cloud de l’État", datetime(2025, 2, 4), "area_cloud"),
+            ("nouvelle-strategie-cloud", "Nouvelle stratégie cloud de l’État", datetime(2025, 2, 4), "tag_data"),
             ("ouverture-des-donnees", "Ouverture des données publiques", datetime(2025, 1, 20), "tag_data"),
             ("agenda-ia", "L’IA au service des agents publics", datetime(2024, 12, 2), "tag_ia"),
         ]
-        for slug, title, date, category in posts:
+        for slug, title, date, tag in posts:
             post = self.get_or_create_page(
                 self.blog_index, NumeriqueBlogEntryPage, slug, title=title, date=date.replace(tzinfo=PARIS_TZ)
             )
-            relations = {"organizations": [self.dinum]}
-            if category == "area_cloud":
-                relations["major_areas"] = [self.area_cloud]
-            else:
-                relations["page_tags"] = [getattr(self, category)]
-            self.add_relations(post, **relations)
+            self.add_relations(post, page_tags=[getattr(self, tag)])
 
     def create_offers(self):
         self.offers_index = self.get_or_create_page(

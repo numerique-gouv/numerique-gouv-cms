@@ -53,18 +53,6 @@
                 </ul>
               </li>
             {% endif %}
-            {% if page.dinum_tags.all %}
-              <li>
-                <strong>{% translate "Catégories :" %}</strong>
-                <ul class="fr-tags-group">
-                  {% for dinum_tag in page.dinum_tags.all %}
-                    <li>
-                      <p class="fr-badge fr-badge--{{ dinum_tag.color }} fr-mx-1w">{{ dinum_tag.name }}</p>
-                    </li>
-                  {% endfor %}
-                </ul>
-              </li>
-            {% endif %}
           </ul>
 
           {% include "sites_conformes_core/blocks/blocks_stream.html" with stream=page.body %}
