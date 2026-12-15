@@ -16,6 +16,7 @@ from sites_conformes.core.blocks import (
     RecentEntriesStructValue,
     VerticalCardBlock,
 )
+from sites_conformes.core.blocks.layout import TabBlock, TabsBlock
 from sites_conformes.core.blocks.medias import CustomImageBlock
 from sites_conformes.core.constants import HEADING_CHOICES
 from wagtail import blocks
@@ -131,84 +132,6 @@ class CustomTitleBlock(blocks.StructBlock):
         label = "Title"
 
 
-class CustomColumnBlock(ColumnBlock):
-    title = CustomTitleBlock(label=_("Title"), group=_("Numerique components"))
-    html = blocks.RawHTMLBlock(
-        required=False,
-        help_text=_("Warning: Use HTML block with caution. Malicious code can compromise the security of the site."),
-        group=_("Expert syntax"),
-    )
-    numeric_direction_card = NumericDirectionCardBlock(
-        required=False, label=_("Numeric direction card"), group=_("Numerique components")
-    )
-    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
-    item_grid = ItemGridBlock(label=_("Item grid"), group=_("Page structure"))
-
-
-class CustomAdjustableColumnBlock(AdjustableColumnBlock):
-    content = CustomColumnBlock(label=_("Column content"))
-
-    class Meta:
-        icon = "order-down"
-
-
-class StylizedColumn(blocks.StructBlock):
-    bg_color_class = BackgroundColorChoiceBlock(
-        label=_("Background color"),
-        required=False,
-        help_text=_("Uses the French Design System colors"),
-    )
-    border = blocks.BooleanBlock(required=False, label=_("Border"))
-    center_content = blocks.BooleanBlock(required=False, label=_("Center content"))
-    content = CustomColumnBlock(label=_("Content"))
-
-    class Meta:
-        template = "numerique_gouv/blocks/stylized_column.html"
-        icon = "dots-horizontal"
-        label = "Stylized column"
-
-
-class CustomMultiColumnsBlock(MultiColumnsBlock):
-    html = blocks.RawHTMLBlock(
-        required=False,
-        help_text=_("Warning: Use HTML block with caution. Malicious code can compromise the security of the site."),
-        group=_("Expert syntax"),
-    )
-    numeric_direction_card = NumericDirectionCardBlock(
-        required=False, label=_("Numeric direction card"), group=_("Numerique components")
-    )
-    column = CustomAdjustableColumnBlock(
-        required=False, label=_("Custom adjustable column"), group=_("Page structure")
-    )
-    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
-    stylized_column = StylizedColumn(label=_("Stylized column"), group=_("Numerique components"))
-
-
-class CustomMultiColumnsWithTitleBlock(MultiColumnsWithTitleBlock):
-    columns = CustomMultiColumnsBlock(label=_("Columns"), group=_("Page structure"))
-
-    class Meta:
-        icon = "dots-horizontal"
-
-
-class SpacerBlock(blocks.StructBlock):
-    marginTop = blocks.DecimalBlock(required=False, label=_("Margin"), help_text=_("In rem"))
-
-    class Meta:
-        template = "numerique_gouv/blocks/spacer.html"
-        icon = "dots-horizontal"
-        label = "Spacer"
-
-
-class CustomItemGridBlock(ItemGridBlock):
-    numbers_items_to_display = blocks.IntegerBlock(label=_("Numbers items to display"), default=99, min_value=1)
-    items = CustomColumnBlock(label=_("Items"))
-
-    class Meta:
-        # Adds a "Voir plus" button when there are more items than numbers_items_to_display
-        template = "numerique_gouv/blocks/item_grid.html"
-
-
 class CustomRecentEntriesStructValue(RecentEntriesStructValue):
     def posts(self):
         index_page = self.get("index_page")
@@ -285,6 +208,95 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
         )
 
 
+class CustomColumnBlock(ColumnBlock):
+    title = CustomTitleBlock(label=_("Title"), group=_("Numerique components"))
+    html = blocks.RawHTMLBlock(
+        required=False,
+        help_text=_("Warning: Use HTML block with caution. Malicious code can compromise the security of the site."),
+        group=_("Expert syntax"),
+    )
+    numeric_direction_card = NumericDirectionCardBlock(
+        required=False, label=_("Numeric direction card"), group=_("Numerique components")
+    )
+    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
+    item_grid = ItemGridBlock(label=_("Item grid"), group=_("Page structure"))
+    # Overrides the stock block, which cannot list NumeriqueBlogEntryPage posts
+    blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
+
+
+class CustomTabBlock(TabBlock):
+    content = CustomColumnBlock(label=_("Content"))
+
+
+class CustomTabsBlock(TabsBlock):
+    tabs = CustomTabBlock(label=_("Tab"), min_num=1, max_num=15)
+
+
+class CustomAdjustableColumnBlock(AdjustableColumnBlock):
+    content = CustomColumnBlock(label=_("Column content"))
+
+    class Meta:
+        icon = "order-down"
+
+
+class StylizedColumn(blocks.StructBlock):
+    bg_color_class = BackgroundColorChoiceBlock(
+        label=_("Background color"),
+        required=False,
+        help_text=_("Uses the French Design System colors"),
+    )
+    border = blocks.BooleanBlock(required=False, label=_("Border"))
+    center_content = blocks.BooleanBlock(required=False, label=_("Center content"))
+    content = CustomColumnBlock(label=_("Content"))
+
+    class Meta:
+        template = "numerique_gouv/blocks/stylized_column.html"
+        icon = "dots-horizontal"
+        label = "Stylized column"
+
+
+class CustomMultiColumnsBlock(MultiColumnsBlock):
+    html = blocks.RawHTMLBlock(
+        required=False,
+        help_text=_("Warning: Use HTML block with caution. Malicious code can compromise the security of the site."),
+        group=_("Expert syntax"),
+    )
+    numeric_direction_card = NumericDirectionCardBlock(
+        required=False, label=_("Numeric direction card"), group=_("Numerique components")
+    )
+    column = CustomAdjustableColumnBlock(
+        required=False, label=_("Custom adjustable column"), group=_("Page structure")
+    )
+    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
+    stylized_column = StylizedColumn(label=_("Stylized column"), group=_("Numerique components"))
+    blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
+
+
+class CustomMultiColumnsWithTitleBlock(MultiColumnsWithTitleBlock):
+    columns = CustomMultiColumnsBlock(label=_("Columns"), group=_("Page structure"))
+
+    class Meta:
+        icon = "dots-horizontal"
+
+
+class SpacerBlock(blocks.StructBlock):
+    marginTop = blocks.DecimalBlock(required=False, label=_("Margin"), help_text=_("In rem"))
+
+    class Meta:
+        template = "numerique_gouv/blocks/spacer.html"
+        icon = "dots-horizontal"
+        label = "Spacer"
+
+
+class CustomItemGridBlock(ItemGridBlock):
+    numbers_items_to_display = blocks.IntegerBlock(label=_("Numbers items to display"), default=99, min_value=1)
+    items = CustomColumnBlock(label=_("Items"))
+
+    class Meta:
+        # Adds a "Voir plus" button when there are more items than numbers_items_to_display
+        template = "numerique_gouv/blocks/item_grid.html"
+
+
 class Slider(blocks.StructBlock):
     title = blocks.CharBlock(required=False, label=_("Title"))
     title_heading_tag = blocks.ChoiceBlock(
@@ -330,6 +342,7 @@ class CustomFullWidthBlock(FullWidthBlock):
     custom_item_grid = CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
     slider = Slider(label=_("Slider"), group=_("Numerique components"))
+    tabs = CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))
 
 
 class CustomFullWidthBackgroundBlock(FullWidthBackgroundBlock):
@@ -376,6 +389,7 @@ STREAMFIELD_NUMERIQUE_BLOCKS = [
     ),
     ("item_grid", CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))),
     ("slider", Slider(label=_("Slider"), group=_("Numerique components"))),
+    ("tabs", CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))),
 ]
 
 

@@ -11,6 +11,7 @@ from numerique_gouv.blocks import (
     STREAMFIELD_NUMERIQUE_BLOCKS,
     CustomBlogRecentEntriesBlock,
     CustomItemGridBlock,
+    CustomTabsBlock,
 )
 from numerique_gouv.models import (
     NumeriqueBlogEntryPage,
@@ -39,6 +40,7 @@ class BlogBodyBlocksTestCase(WagtailPageTestCase):
                 child_blocks = page_class._meta.get_field("body").stream_block.child_blocks
                 self.assertIsInstance(child_blocks["blog_recent_entries"], CustomBlogRecentEntriesBlock)
                 self.assertIsInstance(child_blocks["item_grid"], CustomItemGridBlock)
+                self.assertIsInstance(child_blocks["tabs"], CustomTabsBlock)
 
     def test_package_options_are_kept(self):
         for page_class in EXTENDED_PAGE_CLASSES:

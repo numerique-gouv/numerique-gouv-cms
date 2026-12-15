@@ -1,7 +1,10 @@
 import json
+import re
 from datetime import timedelta
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 
-from django.utils import timezone
+from django.utils import timezone, translation
 from sites_conformes.blog.models import Category, Person
 from sites_conformes.core.models import Tag
 
@@ -93,7 +96,7 @@ class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
     def test_current_filters_empty_without_filters(self):
         self.assertEqual(self.get_value().current_filters(), {})
 
-    def test_author_filters_are_not_rendered(self):
+    def test_author_and_source_filters_are_not_rendered(self):
         alice = Person.objects.create(name="Alice", role="Rédactrice", organization=self.dinum)
         self.posts[0].authors.add(alice)
         self.posts[0].save()
@@ -101,14 +104,58 @@ class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
         body = [
             {
                 "type": "blog_recent_entries",
-                "value": {"blog": self.blog.id, "author_filter": alice.id, "show_filters": True},
+                "value": {
+                    "blog": self.blog.id,
+                    "author_filter": alice.id,
+                    "source_filter": self.dinum.id,
+                    "show_filters": True,
+                    "is_see_all_link_filtered": True,
+                },
             }
         ]
         page = self.add_page(self.home, NumeriquePage, title="Filtres", slug="filtres", body=json.dumps(body))
         response = self.client.get(page.url)
 
-        self.assertNotContains(response, "?author=")
-        self.assertNotContains(response, "?source=")
+        # No filter control, whatever the language
+        for label in ("Filter by author", "Filter by source"):
+            self.assertNotContains(response, label)
+            with translation.override("fr"):
+                self.assertNotContains(response, translation.gettext(label))
+
+        # No link carries an author or source query key, whatever the parameter order
+        for href in re.findall(r'href="([^"]*)"', response.content.decode()):
+            query_keys = parse_qs(urlsplit(unescape(href)).query, keep_blank_values=True).keys()
+            self.assertNotIn("author", query_keys, href)
+            self.assertNotIn("source", query_keys, href)
+
+    def assert_nested_author_and_source_filters_are_ignored(self, wrap):
+        # Only the first post matches the filters: both posts must still be listed
+        alice = Person.objects.create(name="Alice", role="Rédactrice", organization=self.dinum)
+        self.posts[0].authors.add(alice)
+        self.posts[0].save()
+
+        for slug, filters in (("auteur", {"author_filter": alice.id}), ("source", {"source_filter": self.dinum.id})):
+            with self.subTest(filter=slug):
+                value = {"blog": self.blog.id, "entries_count": 2, **filters}
+                entries = {"type": "blog_recent_entries", "value": value}
+                body = [wrap(entries)]
+                page = self.add_page(self.home, NumeriquePage, title=slug, slug=slug, body=json.dumps(body))
+                response = self.client.get(page.url)
+
+                self.assertContains(response, "Article 0")
+                self.assertContains(response, "Article 1")
+
+    def test_author_and_source_filters_are_ignored_in_tabs(self):
+        def wrap(entries):
+            tab = {"type": "tabs", "value": {"title": "Onglet", "content": [entries]}}
+            return {"type": "tabs", "value": [tab]}
+
+        self.assert_nested_author_and_source_filters_are_ignored(wrap)
+
+    def test_author_and_source_filters_are_ignored_in_stylized_column(self):
+        self.assert_nested_author_and_source_filters_are_ignored(
+            lambda entries: {"type": "stylized_column", "value": {"content": [entries]}}
+        )
 
 
 class CustomEventsRecentEntriesBlockTestCase(NumeriqueTestCase):
