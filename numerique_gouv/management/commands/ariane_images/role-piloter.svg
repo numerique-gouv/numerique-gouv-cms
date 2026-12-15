@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" style="--s:0s" viewBox="0 0 96 96"><style>
+.a-pop,.a-ring{transform-box:fill-box;transform-origin:center}
+.a-spin{transform-box:view-box;transform-origin:40px 56px}
+.a-spin,.a-flow,.a-ring{stroke:#000091}
+.a-ring{opacity:0}
+.a-dash{opacity:0;animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards}
+.a-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .8s cubic-bezier(.22,1,.36,1) calc(var(--s) + var(--dd,.15s)) forwards}
+.a-pop{transform:scale(0);animation:dot .4s cubic-bezier(.34,1.56,.64,1) calc(var(--s) + var(--t,.6s)) forwards}
+.a-spin{animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards,spin 40s linear var(--s) infinite}
+.a-flow{animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards,flow 1.6s linear calc(var(--s) + .6s) infinite}
+.a-ring{animation:ring 2.8s cubic-bezier(.22,1,.36,1) calc(var(--s) + 1.4s) infinite}
+@keyframes in{to{opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes dot{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flow{to{stroke-dashoffset:-12}}
+@keyframes ring{0%{opacity:.8;transform:scale(1)}70%,100%{opacity:0;transform:scale(3.2)}}
+@media (prefers-reduced-motion:reduce){
+.a-dash,.a-draw,.a-pop,.a-spin,.a-flow,.a-ring{animation:none}
+.a-dash,.a-spin,.a-flow{opacity:1}
+.a-draw{stroke-dashoffset:0}
+.a-pop{transform:none}
+}
+</style><circle class="a-dash a-spin" cx="40" cy="56" r="30" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><circle class="a-dash" cx="40" cy="56" r="16" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><line class="a-dash" x1="4" y1="56" x2="92" y2="56" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><line class="a-draw" pathLength="1" x1="40" y1="56" x2="82" y2="14" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><path class="a-draw" style="--dd:.45s" pathLength="1" d="M70 14H82V26" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><circle class="a-pop" style="--t:.1s" cx="40" cy="56" r="4" fill="#fff" stroke="#161616" stroke-width="1.25"/><circle class="a-pop" style="--t:.75s" cx="82" cy="14" r="3" fill="#161616"/></svg>

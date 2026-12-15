@@ -44,7 +44,15 @@ L’app **numerique_gouv** contient ce qui est propre à numerique.gouv.fr :
 - les types de page du site : `NumeriquePage`, `HubPages`, offres (`OffersIndexPage`, `OffersEntryPage`), produits (`ProductsIndexPage`, `ProductsEntryPage`), et les variantes des pages de blog, d’événements et de catalogue de Sites Conformes ;
 - les blocs, templates et templatetags associés ;
 - les fichiers statiques propres au site (CSS, JS, images), dans `numerique_gouv/static/numerique_gouv/`. Les fichiers statiques de base, dont la librairie TarteaucitronJS (gestion des cookies tiers), sont fournis par Sites Conformes ;
-- des commandes de gestion : `create_e2e_pages`, `set_s3_cache_control`.
+- des commandes de gestion : `create_e2e_pages`, `set_s3_cache_control`, `create_ariane_home`.
+
+`python manage.py create_ariane_home [--hostname ariane.localhost] [--port $HOST_PORT]` crée la page d’accueil de l’Ariane d’après la maquette « Wireframe accueil Ariane V5 ». Cette page devient la racine d’un nouveau site Wagtail, qui a ses propres réglages, menus et pied de page.
+
+- Les pages liées depuis les menus sont des copies de pages du site par défaut, sous-pages comprises : `actualites`, `blog`, `dinum`, `services-numeriques`, `accessibilite`, `mentions-legales`. Quand la page source n’existe pas, une page vide est créée à la place.
+- Les images viennent de `numerique_gouv/management/commands/ariane_images/`.
+- La commande ne fait rien si la page `accueil-ariane` existe déjà.
+- Le port vaut par défaut `HOST_PORT`, ou 80 si cette variable n’est pas définie. S’il ne correspond pas au port du serveur, les liens internes deviennent des URL absolues, affichées comme des liens externes.
+- Pour consulter le site en local, ajoutez son nom d’hôte à `ALLOWED_HOSTS`, puis ouvrez `http://ariane.localhost:$HOST_PORT/`.
 
 ### Surcharges
 

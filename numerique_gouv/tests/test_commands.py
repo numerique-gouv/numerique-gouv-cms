@@ -1,20 +1,29 @@
+import xml.etree.ElementTree as ET
 from io import StringIO
 
+from django.core.files.base import ContentFile
 from django.core.management import call_command
+from django.test import override_settings
 from sites_conformes.core.constants import EXAMPLE_IMAGE_ERROR_PATH, EXAMPLE_IMAGE_ERROR_TITLE
 from sites_conformes.core.management.commands.create_demo_pages import Command as CreateDemoPagesCommand
 from sites_conformes.core.models import CmsDsfrConfig
+from sites_conformes.core.utils import get_default_site
+from sites_conformes.menus.models import FooterBottomMenu, MainMenu, TopMenu
 from wagtail.images import get_image_model
-from wagtail.models import Page
+from wagtail.models import Page, Site
 from wagtail.test.utils import WagtailPageTestCase
+from wagtail.utils.file import hash_filelike
 
+from numerique_gouv.management.commands.create_ariane_home import IMAGES_DIR
 from numerique_gouv.models import (
     HubPages,
     NumeriqueBlogEntryPage,
+    NumeriqueBlogIndexPage,
     NumeriquePage,
     OffersEntryPage,
     PageTag,
     ProductsEntryPage,
+    ProductsIndexPage,
 )
 
 
@@ -80,3 +89,183 @@ class CreateDemoPagesTestCase(WagtailPageTestCase):
         image = CreateDemoPagesCommand().get_or_import_image(EXAMPLE_IMAGE_ERROR_PATH, EXAMPLE_IMAGE_ERROR_TITLE)
 
         self.assertTrue(get_image_model().objects.filter(pk=image.pk, title=EXAMPLE_IMAGE_ERROR_TITLE).exists())
+
+
+class CreateArianeHomeTestCase(WagtailPageTestCase):
+    def setUp(self):
+        # Pages of the default site that the command copies
+        self.home = get_default_site().root_page
+        self.legal = self.add_page(self.home, NumeriquePage, "mentions-legales", "Mentions légales")
+        products = self.add_page(self.home, ProductsIndexPage, "services-numeriques", "Services numériques")
+        self.add_page(products, ProductsEntryPage, "proconnect", "ProConnect")
+        self.news = self.add_page(self.home, NumeriqueBlogIndexPage, "actualites", "Actualités")
+        self.add_page(self.news, NumeriqueBlogEntryPage, "article-1", "Article 1")
+        self.add_page(self.news, NumeriqueBlogEntryPage, "article-2", "Article 2")
+
+    def add_page(self, parent, page_class, slug, title):
+        page = parent.add_child(instance=page_class(slug=slug, title=title))
+        page.save_revision().publish()
+        return page
+
+    def call_command(self):
+        call_command("create_ariane_home", port=80, stdout=StringIO())
+
+    def get_root(self):
+        return NumeriquePage.objects.get(slug="accueil-ariane")
+
+    def test_creates_a_site_rooted_on_the_new_page(self):
+        self.call_command()
+
+        root = self.get_root()
+        self.assertEqual(root.depth, 2)
+        site = Site.objects.get(hostname="ariane.localhost")
+        self.assertEqual(site.root_page_id, root.id)
+        self.assertFalse(site.is_default_site)
+        self.assertEqual(CmsDsfrConfig.for_site(site).site_title, "Ariane")
+
+    def test_creates_renderable_pages_with_valid_content(self):
+        self.call_command()
+
+        root = self.get_root()
+        for page in [root, *root.get_descendants().specific()]:
+            with self.subTest(slug=page.slug):
+                self.assertRendersOnTheNewSite(page)
+
+        # The content must be accepted by the admin as is
+        root.hero.stream_block.clean(root.hero)
+        root.body.stream_block.clean(root.body)
+
+        # "Le rôle de l'Ariane": three tiles with the pictograms of the mockup
+        role_grid = root.body[1].value["content"][1].value
+        self.assertEqual([item.block_type for item in role_grid["items"]], ["tile"] * 3)
+        self.assertEqual(role_grid["items"][0].value["image"].title, "Ariane – role-piloter")
+
+        # "Les thématiques que nous portons": each tile has the pictogram of its theme
+        themes_grid = root.body[3].value["content"][1].value
+        self.assertEqual(
+            [tile.value["image"].title for tile in themes_grid["items"]][:2],
+            ["Ariane – theme-intelligence-artificielle", "Ariane – theme-cloud"],
+        )
+
+        # "Questions fréquentes": the direct accesses are a list of tags
+        quick_access = root.body[9].value["content"][2]
+        self.assertEqual(quick_access.block_type, "tags_list")
+        self.assertEqual(len(quick_access.value), 4)
+        self.assertEqual(root.body[9].value["content"][3].block_type, "accordions")
+        # Nested in a section, the tags are rendered (see templates/sites_conformes_core/blocks/tags_list.html)
+        html = quick_access.render()
+        self.assertIn("Se connecter à Résana", html)
+        self.assertNotIn("bg_color_class", html)
+
+        # Reassurance band: the text and the four logos of the mockup
+        logos = root.body[0].value["content"][0].value["columns"][1].value["content"][0].value["items"]
+        self.assertEqual(
+            [logo.value["image"].title for logo in logos],
+            [f"Ariane – logo-{name}" for name in ["la-suite", "proconnect", "franceconnect", "data-gouv"]],
+        )
+        self.assertEqual(
+            [block.block_type for block in root.body],
+            ["fullwidthbackground"] * 5 + ["vertical_highlight_cards"] + ["fullwidthbackground"] * 5,
+        )
+
+        # "Des services prêts à l'emploi": a large card and two stacked ones, then the other services
+        highlight = root.body[5].value
+        self.assertEqual(
+            [highlight[key]["title"] for key in ["main_card", "secondary_card", "tertiary_card"]],
+            ["La Suite", "L’Assistant", "FranceConnect"],
+        )
+        self.assertEqual(len(root.body[6].value["content"][0].value["items"]), 2)
+
+    @override_settings(ALLOWED_HOSTS=["ariane.localhost"])
+    def assertRendersOnTheNewSite(self, page):
+        # assertPageIsRenderable ignores the hostname of the page URL, so it would query the default site
+        _site_id, root_url, path = page.get_url_parts()
+        self.assertEqual(root_url, "http://ariane.localhost")
+        response = self.client.get(path, HTTP_HOST="ariane.localhost")
+        if isinstance(page, ProductsEntryPage):
+            # Product pages redirect to their index page
+            self.assertRedirects(response, page.get_parent().url, fetch_redirect_response=False)
+            return
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].id, page.id)
+
+    def test_copies_the_existing_pages_and_creates_the_missing_ones(self):
+        self.call_command()
+
+        root = self.get_root()
+        news = NumeriqueBlogIndexPage.objects.child_of(root).get(slug="actualites")
+        self.assertEqual(news.get_children().live().count(), 2)
+        services = ProductsIndexPage.objects.child_of(root).get(slug="services")
+        self.assertEqual(services.get_children().count(), 1)
+        legal = NumeriquePage.objects.child_of(root).get(slug="mentions-legales")
+        self.assertNotEqual(legal.id, self.legal.id)
+
+        # The originals are left untouched
+        self.assertEqual(self.news.get_children().count(), 2)
+        self.assertEqual(Page.objects.get(id=self.legal.id).get_parent().id, self.home.id)
+
+        # No page to copy: an empty page is created
+        self.assertTrue(NumeriquePage.objects.child_of(root).filter(slug="industrie").exists())
+        themes = root.get_children().get(slug="thematiques")
+        self.assertEqual(themes.get_children().count(), 7)
+
+    def test_menus_belong_to_the_new_site_only(self):
+        self.call_command()
+
+        site = Site.objects.get(hostname="ariane.localhost")
+        for menu_class in [TopMenu, MainMenu, FooterBottomMenu]:
+            with self.subTest(menu=menu_class.__name__):
+                self.assertEqual(list(menu_class.objects.values_list("site", flat=True)), [site.id])
+
+        main_menu = MainMenu.objects.get(site=site)
+        self.assertEqual(
+            [item.block_type for item in main_menu.items], ["link", "submenu", "link", "link", "link", "link"]
+        )
+        # Every page link points into the new site
+        root = self.get_root()
+        for menu in [TopMenu.objects.get(), main_menu, FooterBottomMenu.objects.get()]:
+            for page_id in self.linked_page_ids(menu.items.raw_data):
+                self.assertTrue(Page.objects.descendant_of(root).filter(id=page_id).exists())
+
+    def linked_page_ids(self, items):
+        for item in items:
+            value = item["value"]
+            if value.get("page"):
+                yield value["page"]
+            yield from self.linked_page_ids(value.get("links", []))
+
+    def test_animated_illustrations_are_self_contained_svg(self):
+        for name in ["hero-radar", "role-piloter", "role-expertiser", "role-construire"]:
+            with self.subTest(name=name):
+                svg = (IMAGES_DIR / f"{name}.svg").read_text()
+                ET.fromstring(svg)
+                # The animations are embedded, and disabled for users who limit motion
+                self.assertIn("@keyframes", svg)
+                self.assertIn("prefers-reduced-motion", svg)
+
+    def test_replaces_an_image_whose_file_changed(self):
+        image = get_image_model().objects.create(
+            title="Ariane – role-piloter",
+            file=ContentFile(b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', name="old.svg"),
+            width=1,
+            height=1,
+        )
+
+        self.call_command()
+
+        image.refresh_from_db()
+        with (IMAGES_DIR / "role-piloter.svg").open("rb") as file:
+            self.assertEqual(image.file_hash, hash_filelike(file))
+        self.assertEqual((image.width, image.height), (96, 96))
+        self.assertEqual(get_image_model().objects.filter(title="Ariane – role-piloter").count(), 1)
+
+    def test_is_idempotent(self):
+        self.call_command()
+        page_count = Page.objects.count()
+        image_count = get_image_model().objects.count()
+
+        self.call_command()
+
+        self.assertEqual(Page.objects.count(), page_count)
+        self.assertEqual(get_image_model().objects.count(), image_count)
+        self.assertEqual(Site.objects.filter(hostname="ariane.localhost").count(), 1)
