@@ -179,7 +179,7 @@ class Command(BaseCommand):
     Creates the "Ariane" home page from the "Wireframe accueil Ariane V5" mockup, as the root of a new Wagtail site.
     The site gets its own settings, menus and footer. The local pages linked from its menus are copies
     of the pages of the default site (when they exist) or empty pages, so that the default site is left untouched.
-    Nothing is done if the root page already exists.
+    If the root page already exists, only the missing entries of the top menu are added.
     """
 
     def add_arguments(self, parser):
@@ -194,13 +194,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         root_node = Page.get_first_root_node()
-        existing_root = root_node.get_children().filter(slug=ROOT_SLUG).first()
-        if existing_root:
-            self.stdout.write(f"The {ROOT_SLUG} page already exists with id {existing_root.id}: nothing to do")
-            return
-
         # The pages to copy come from the default site, looked up before the new site is created
         self.source_root = get_default_site().root_page
+
+        existing_root = root_node.get_children().filter(slug=ROOT_SLUG).first()
+        if existing_root:
+            self.stdout.write(f"The {ROOT_SLUG} page already exists with id {existing_root.id}")
+            self.complete_top_menu(existing_root)
+            return
 
         with transaction.atomic():
             self.root = self.create_page(root_node, NumeriquePage, ROOT_SLUG, title="Accueil Ariane")
@@ -318,16 +319,42 @@ class Command(BaseCommand):
     def menu_link(self, text: str, link: dict) -> dict:
         return {"type": "link", "value": {**link, "text": text}}
 
+    def top_menu_items(self, blog: Page) -> list:
+        return [
+            self.menu_link("Blog du numérique de l’État", page_link(blog)),
+            self.menu_link("Nous rejoindre", url_link(JOBS_URL)),
+        ]
+
+    def complete_top_menu(self, root: Page):
+        """
+        Adds the top menu entries that are missing from the site of an existing root page,
+        matched on their text, without touching the other entries.
+        """
+        site = Site.objects.filter(root_page=root).first()
+        if not site:
+            self.stdout.write(self.style.WARNING(f"No site is rooted on the {ROOT_SLUG} page: top menu not updated"))
+            return
+
+        blog = root.get_children().filter(slug="blog").first()
+        if not blog:
+            title, slug, source_slug = next((t, s, src) for key, t, s, src in MENU_PAGES if key == "blog")
+            blog = self.copy_or_create(root, title, slug, source_slug)
+
+        top_menu, _created = TopMenu.objects.get_or_create(site=site, locale=root.locale)
+        items = list(top_menu.items.raw_data)
+        existing_texts = {item["value"].get("text") for item in items}
+        missing = [item for item in self.top_menu_items(blog) if item["value"]["text"] not in existing_texts]
+        if not missing:
+            self.stdout.write("The top menu already has its entries: nothing to do")
+            return
+
+        top_menu.items = items + missing
+        top_menu.save()
+        self.stdout.write(self.style.SUCCESS(f"{len(missing)} entries added to the top menu"))
+
     def create_menus(self):
         locale = self.root.locale
-        TopMenu.objects.create(
-            site=self.site,
-            locale=locale,
-            items=[
-                self.menu_link("Blog du numérique de l’État", page_link(self.pages["blog"])),
-                self.menu_link("Nous rejoindre", url_link(JOBS_URL)),
-            ],
-        )
+        TopMenu.objects.create(site=self.site, locale=locale, items=self.top_menu_items(self.pages["blog"]))
 
         themes_submenu = {
             "type": "submenu",

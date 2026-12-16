@@ -50,13 +50,13 @@ L’app **numerique_gouv** contient ce qui est propre à numerique.gouv.fr :
 
 - Les pages liées depuis les menus sont des copies de pages du site par défaut, sous-pages comprises : `actualites`, `blog`, `dinum`, `services-numeriques`, `accessibilite`, `mentions-legales`. Quand la page source n’existe pas, une page vide est créée à la place.
 - Les images viennent de `numerique_gouv/management/commands/ariane_images/`.
-- La commande ne fait rien si la page `accueil-ariane` existe déjà.
+- Si la page `accueil-ariane` existe déjà, la commande ajoute seulement les entrées manquantes du menu du haut (« Blog du numérique de l’État » et « Nous rejoindre »), sans modifier le reste.
 - Le port vaut par défaut `HOST_PORT`, ou 80 si cette variable n’est pas définie. S’il ne correspond pas au port du serveur, les liens internes deviennent des URL absolues, affichées comme des liens externes.
 - Pour consulter le site en local, ajoutez son nom d’hôte à `ALLOWED_HOSTS`, puis ouvrez `http://ariane.localhost:$HOST_PORT/`.
 
 ### Surcharges
 
-Le répertoire `templates/` passe avant les templates du paquet (voir `TEMPLATES["DIRS"]` dans `config/settings.py`). Pour surcharger un template de Sites Conformes, on le recrée au même chemin dans `templates/`, par exemple `templates/sites_conformes_core/blocks/header.html`.
+Le répertoire `templates/` passe avant les templates du paquet (voir `TEMPLATES["DIRS"]` dans `config/settings.py`). Pour surcharger un template de Sites Conformes, on le recrée au même chemin dans `templates/`, par exemple `templates/sites_conformes_core/standalone.html`.
 
 L’ordre des apps dans `INSTALLED_APPS` compte aussi : `numerique_gouv` est placée avant `sites_conformes.dashboard`, donc ses templates sont prioritaires. Modifiez cet ordre avec précaution.
 

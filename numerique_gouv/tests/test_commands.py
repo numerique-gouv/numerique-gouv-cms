@@ -259,13 +259,42 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         self.assertEqual((image.width, image.height), (96, 96))
         self.assertEqual(get_image_model().objects.filter(title="Ariane – role-piloter").count(), 1)
 
+    def test_completes_the_top_menu_of_an_existing_site(self):
+        self.call_command()
+        site = Site.objects.get(hostname="ariane.localhost")
+        top_menu = TopMenu.objects.get(site=site)
+        other_link = {"type": "link", "value": {"text": "Autre lien", "external_url": "https://example.com"}}
+        # Only one of the expected entries is left, after another entry
+        top_menu.items = [other_link, top_menu.items.raw_data[1]]
+        top_menu.save()
+
+        self.call_command()
+
+        top_menu.refresh_from_db()
+        texts = [item["value"]["text"] for item in top_menu.items.raw_data]
+        self.assertEqual(texts, ["Autre lien", "Nous rejoindre", "Blog du numérique de l’État"])
+        blog = Page.objects.descendant_of(self.get_root()).get(slug="blog")
+        self.assertEqual(top_menu.items.raw_data[2]["value"]["page"], blog.id)
+
+    def test_creates_the_missing_top_menu_of_an_existing_site(self):
+        self.call_command()
+        TopMenu.objects.all().delete()
+
+        self.call_command()
+
+        site = Site.objects.get(hostname="ariane.localhost")
+        texts = [item["value"]["text"] for item in TopMenu.objects.get(site=site).items.raw_data]
+        self.assertEqual(texts, ["Blog du numérique de l’État", "Nous rejoindre"])
+
     def test_is_idempotent(self):
         self.call_command()
         page_count = Page.objects.count()
         image_count = get_image_model().objects.count()
+        top_menu_items = list(TopMenu.objects.get().items.raw_data)
 
         self.call_command()
 
         self.assertEqual(Page.objects.count(), page_count)
         self.assertEqual(get_image_model().objects.count(), image_count)
         self.assertEqual(Site.objects.filter(hostname="ariane.localhost").count(), 1)
+        self.assertEqual(list(TopMenu.objects.get().items.raw_data), top_menu_items)
