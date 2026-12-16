@@ -227,6 +227,18 @@ msgstr "Structure de la page"
 msgid "Slider"
 msgstr "Carrousel"
 
+msgid "Logo"
+msgstr "Logo"
+
+msgid "Maximum height"
+msgstr "Hauteur maximale"
+
+msgid "Logos"
+msgstr "Logos"
+
+msgid "Logo wall"
+msgstr "Mur de logos"
+
 msgid "Event calendar"
 msgstr "Date et lieu de l’événement"
 

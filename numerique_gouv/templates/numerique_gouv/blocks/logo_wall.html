@@ -1,0 +1,20 @@
+{% load i18n wagtailimages_tags %}
+<ul class="ng-logo-wall"
+    style="--ng-logo-max-height: {{ value.max_height|default:'4.5rem' }}">
+  {% for logo in value.logos %}
+    <li>
+      {% if logo.link %}
+        {# djlint: off #}
+        <a href="{{ logo.link }}" {% if logo.link.0 != '/' and request.get_host not in logo.link %}target="_blank" rel="noopener noreferrer"{% endif %}>
+          {% image logo.image original %}
+          {% if logo.link.0 != '/' and request.get_host not in logo.link %}
+            <span class="fr-sr-only">{% translate "Opens a new window" %}</span>
+          {% endif %}
+        </a>
+        {# djlint: on #}
+      {% else %}
+        {% image logo.image original %}
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>

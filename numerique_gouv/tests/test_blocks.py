@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 from django.utils import timezone, translation
 from sites_conformes.blog.models import Category, Person
 from sites_conformes.core.models import Tag
+from wagtail.images import get_image_model
+from wagtail.images.tests.utils import get_test_image_file
 
 from numerique_gouv.blocks import CustomBlogRecentEntriesBlock, CustomEventsRecentEntriesBlocks
 from numerique_gouv.models import (
@@ -206,6 +208,7 @@ class NumeriqueBlocksRenderingTestCase(NumeriqueTestCase):
         super().setUp()
         self.blog = self.add_page(self.home, NumeriqueBlogIndexPage, title="Actualités", slug="actualites")
         self.post = self.add_page(self.blog, NumeriqueBlogEntryPage, title="Article mis en avant", slug="article")
+        logo = get_image_model().objects.create(title="Logo", file=get_test_image_file())
 
         body = [
             {"type": "spacer", "value": {"marginTop": "1.5"}},
@@ -231,6 +234,22 @@ class NumeriqueBlocksRenderingTestCase(NumeriqueTestCase):
                 "type": "blog_recent_entries",
                 "value": {"title": "Dernières actualités", "blog": self.blog.id, "entries_count": 3},
             },
+            {
+                "type": "logo_wall",
+                "value": {
+                    "max_height": "3rem",
+                    "logos": [
+                        {
+                            "image": {"image": logo.id, "alt_text": "Partenaire avec lien", "decorative": False},
+                            "link": "https://example.com/",
+                        },
+                        {
+                            "image": {"image": logo.id, "alt_text": "Partenaire sans lien", "decorative": False},
+                            "link": "",
+                        },
+                    ],
+                },
+            },
         ]
         self.page = self.add_page(
             self.home, NumeriquePage, title="Page avec blocs", slug="page-avec-blocs", body=json.dumps(body)
@@ -252,6 +271,13 @@ class NumeriqueBlocksRenderingTestCase(NumeriqueTestCase):
         response = self.client.get(self.page.url)
         self.assertContains(response, "Titre du carrousel")
         self.assertContains(response, "Diapositive")
+
+    def test_logo_wall_block(self):
+        response = self.client.get(self.page.url)
+        self.assertContains(response, 'style="--ng-logo-max-height: 3rem"')
+        self.assertContains(response, 'alt="Partenaire avec lien"')
+        self.assertContains(response, 'alt="Partenaire sans lien"')
+        self.assertContains(response, '<a href="https://example.com/" target="_blank" rel="noopener noreferrer">')
 
     def test_blog_recent_entries_block(self):
         response = self.client.get(self.page.url)

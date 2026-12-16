@@ -180,6 +180,7 @@ class Command(BaseCommand):
     The site gets its own settings, menus and footer. The local pages linked from its menus are copies
     of the pages of the default site (when they exist) or empty pages, so that the default site is left untouched.
     If the root page already exists, only the missing entries of the top menu are added.
+    With --update-images, only the images are imported again (see import_images), nothing else is changed.
     """
 
     def add_arguments(self, parser):
@@ -191,8 +192,17 @@ class Command(BaseCommand):
             default=int(os.getenv("HOST_PORT", "80")),
             help="Port of the new site (default: HOST_PORT, or 80)",
         )
+        parser.add_argument(
+            "--update-images",
+            action="store_true",
+            help="Only import the images again, replacing those whose file changed, without touching the pages",
+        )
 
     def handle(self, *args, **options):
+        if options["update_images"]:
+            self.import_images()
+            return
+
         root_node = Page.get_first_root_node()
         # The pages to copy come from the default site, looked up before the new site is created
         self.source_root = get_default_site().root_page
@@ -685,25 +695,24 @@ class Command(BaseCommand):
         ]
 
     def partners_section(self) -> dict:
-        logos = [
-            {
-                "type": "image",
-                "value": {
-                    "image": image_value(self.images[f"partner-{key}"], alt=name),
-                    # Logos are much smaller than the grid columns in the mockup
-                    "width": "fr-content-media--sm",
-                    "image_ratio": "original",
-                },
-            }
-            for key, name in PARTNERS
-        ]
+        # Logos of various proportions, displayed with a common height
+        logo_wall = {
+            "type": "logo_wall",
+            "value": {
+                "max_height": "4.5rem",
+                "logos": [
+                    {"image": image_value(self.images[f"partner-{key}"], alt=name), "link": ""}
+                    for key, name in PARTNERS
+                ],
+            },
+        }
         return section(
             [
                 text(
                     "<h2>Nos partenaires</h2><p>L’Ariane s’appuie sur la recherche, l’enseignement supérieur et ses "
                     "partenaires européens pour construire un numérique de l’État souverain.</p>"
                 ),
-                item_grid(logos, column_width="3"),
+                logo_wall,
                 text(
                     "<p>Vous êtes un organisme de recherche, une école ou un acteur européen et souhaitez travailler "
                     "avec l’Ariane ?</p>"

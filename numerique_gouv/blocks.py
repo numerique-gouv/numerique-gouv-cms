@@ -208,6 +208,38 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
         )
 
 
+class LogoBlock(blocks.StructBlock):
+    # The alt text is usually the name of the organization
+    image = CustomImageBlock(label=_("Image"))
+    link = blocks.URLBlock(label=_("Link"), required=False)
+
+    class Meta:
+        icon = "image"
+        label = _("Logo")
+
+
+LOGO_MAX_HEIGHT_CHOICES = [
+    ("3rem", _("Small")),
+    ("4.5rem", _("Medium")),
+    ("6rem", _("Large")),
+]
+
+
+class LogoWallBlock(blocks.StructBlock):
+    """
+    Logos of partners or operators, displayed in centered rows. Each logo keeps its intrinsic size
+    (the width and height of its SVG), scaled down only beyond the maximum height.
+    """
+
+    max_height = blocks.ChoiceBlock(label=_("Maximum height"), choices=LOGO_MAX_HEIGHT_CHOICES, default="4.5rem")
+    logos = blocks.ListBlock(LogoBlock(), label=_("Logos"))
+
+    class Meta:
+        template = "numerique_gouv/blocks/logo_wall.html"
+        icon = "image"
+        label = _("Logo wall")
+
+
 class CustomColumnBlock(ColumnBlock):
     title = CustomTitleBlock(label=_("Title"), group=_("Numerique components"))
     html = blocks.RawHTMLBlock(
@@ -222,6 +254,7 @@ class CustomColumnBlock(ColumnBlock):
     item_grid = ItemGridBlock(label=_("Item grid"), group=_("Page structure"))
     # Overrides the stock block, which cannot list NumeriqueBlogEntryPage posts
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
+    logo_wall = LogoWallBlock(label=_("Logo wall"), group=_("Numerique components"))
 
 
 class CustomTabBlock(TabBlock):
@@ -342,6 +375,7 @@ class CustomFullWidthBlock(FullWidthBlock):
     custom_item_grid = CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
     slider = Slider(label=_("Slider"), group=_("Numerique components"))
+    logo_wall = LogoWallBlock(label=_("Logo wall"), group=_("Numerique components"))
     tabs = CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))
 
 
@@ -389,6 +423,7 @@ STREAMFIELD_NUMERIQUE_BLOCKS = [
     ),
     ("item_grid", CustomItemGridBlock(label=_("Item grid"), group=_("Page structure"))),
     ("slider", Slider(label=_("Slider"), group=_("Numerique components"))),
+    ("logo_wall", LogoWallBlock(label=_("Logo wall"), group=_("Numerique components"))),
     ("tabs", CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))),
 ]
 

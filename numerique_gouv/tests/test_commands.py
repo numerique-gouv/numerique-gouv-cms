@@ -176,6 +176,12 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         )
         self.assertEqual(len(root.body[6].value["content"][0].value["items"]), 2)
 
+        # "Nos partenaires": the logos share a common height in a logo wall
+        logo_wall = root.body[7].value["content"][1]
+        self.assertEqual(logo_wall.block_type, "logo_wall")
+        self.assertEqual(logo_wall.value["logos"][0]["image"].title, "Ariane – partner-inria")
+        self.assertEqual(logo_wall.value["logos"][0]["image"].contextual_alt_text, "Inria")
+
     @override_settings(ALLOWED_HOSTS=["ariane.localhost"])
     def assertRendersOnTheNewSite(self, page):
         # assertPageIsRenderable ignores the hostname of the page URL, so it would query the default site
@@ -258,6 +264,25 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
             self.assertEqual(image.file_hash, hash_filelike(file))
         self.assertEqual((image.width, image.height), (96, 96))
         self.assertEqual(get_image_model().objects.filter(title="Ariane – role-piloter").count(), 1)
+
+    def test_update_images_only_replaces_the_changed_images(self):
+        image = get_image_model().objects.create(
+            title="Ariane – role-piloter",
+            file=ContentFile(b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', name="old.svg"),
+            width=1,
+            height=1,
+        )
+        page_count = Page.objects.count()
+
+        call_command("create_ariane_home", update_images=True, stdout=StringIO())
+
+        image.refresh_from_db()
+        with (IMAGES_DIR / "role-piloter.svg").open("rb") as file:
+            self.assertEqual(image.file_hash, hash_filelike(file))
+        # No page, site or menu is created
+        self.assertEqual(Page.objects.count(), page_count)
+        self.assertFalse(Site.objects.filter(hostname="ariane.localhost").exists())
+        self.assertFalse(TopMenu.objects.exists())
 
     def test_completes_the_top_menu_of_an_existing_site(self):
         self.call_command()
