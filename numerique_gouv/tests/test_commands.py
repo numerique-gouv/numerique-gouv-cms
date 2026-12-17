@@ -45,6 +45,7 @@ class CreateE2EPagesTestCase(WagtailPageTestCase):
             "hub-intelligence-artificielle",
             "rejoignez-nous",
             "numerique-etat",
+            "colonnes",
         ]:
             with self.subTest(slug=slug):
                 page = Page.objects.get(slug=slug).specific
@@ -63,6 +64,12 @@ class CreateE2EPagesTestCase(WagtailPageTestCase):
         grid = NumeriquePage.objects.get(slug="numerique-etat").body[0].value
         self.assertEqual(len(grid["items"]), 10)
         self.assertEqual(grid["numbers_items_to_display"], 4)
+
+        columns = NumeriquePage.objects.get(slug="colonnes").body[0].value["content"]
+        self.assertEqual(
+            [(child.block_type, child.value.get("width")) for child in columns if child.block_type != "text"],
+            [("custom_ajustable_column", "8"), ("custom_ajustable_column", "4")],
+        )
 
     def test_hub_lists_tagged_content(self):
         self.call_command()

@@ -270,6 +270,9 @@ class CustomAdjustableColumnBlock(AdjustableColumnBlock):
 
     class Meta:
         icon = "order-down"
+        # Used when the column is rendered on its own (e.g. in a full width background);
+        # the multi columns template renders the column content itself
+        template = "numerique_gouv/blocks/adjustable_column.html"
 
 
 class StylizedColumn(blocks.StructBlock):
@@ -381,6 +384,23 @@ class CustomFullWidthBlock(FullWidthBlock):
 
 class CustomFullWidthBackgroundBlock(FullWidthBackgroundBlock):
     content = CustomFullWidthBlock(label=_("Content"))
+
+    class Meta:
+        # Puts consecutive adjustable columns side by side in a single grid row
+        template = "numerique_gouv/blocks/full_width_background.html"
+
+    def get_context(self, value, parent_context=None):
+        context = super().get_context(value, parent_context=parent_context)
+        # Groups the content into segments: runs of adjustable columns, and runs of other blocks
+        segments = []
+        for child in value["content"]:
+            kind = "columns" if child.block_type == "custom_ajustable_column" else "blocks"
+            if segments and kind in segments[-1]:
+                segments[-1][kind].append(child)
+            else:
+                segments.append({kind: [child]})
+        context["segments"] = segments
+        return context
 
 
 class CustomEventsRecentEntriesBlocks(EventsRecentEntriesBlock):

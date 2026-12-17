@@ -31,7 +31,7 @@ PARIS_TZ = zoneinfo.ZoneInfo("Europe/Paris")
 class Command(BaseCommand):
     help = """
     Creates the numerique_gouv pages used by the end-to-end tests (offers, products, news, hub,
-    pages with a slider and an item grid), mirroring the content used on numerique.gouv.fr.
+    pages with a slider, an item grid and adjustable columns), mirroring the content used on numerique.gouv.fr.
     The contact form comes from `create_starter_pages`.
     The content is fixed (no random data, fixed dates) so that visual regression screenshots stay stable.
     The command is idempotent: existing pages and snippets are reused.
@@ -49,6 +49,7 @@ class Command(BaseCommand):
         self.create_hub()
         self.create_slider_page()
         self.create_item_grid_page()
+        self.create_columns_page()
 
     def enable_search_bar(self):
         # The search bar is enabled on numerique.gouv.fr
@@ -246,3 +247,20 @@ class Command(BaseCommand):
             title="Le numérique de l’État",
             body=[{"type": "item_grid", "value": grid}],
         )
+
+    def create_columns_page(self):
+        # Adjustable columns in a full width background, as on the Ariane home page
+        def text(content):
+            return {"type": "text", "value": f"<p>{content}</p>"}
+
+        def column(width, content):
+            return {"type": "custom_ajustable_column", "value": {"width": width, "content": [text(content)]}}
+
+        content = [
+            text("Texte avant les colonnes"),
+            column("8", "Colonne large"),
+            column("4", "Colonne étroite"),
+            text("Texte après les colonnes"),
+        ]
+        body = [{"type": "fullwidthbackground", "value": {"bg_color_class": "", "content": content}}]
+        self.get_or_create_page(self.home, NumeriquePage, "colonnes", title="Colonnes", body=body)

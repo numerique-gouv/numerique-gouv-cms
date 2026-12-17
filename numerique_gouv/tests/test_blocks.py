@@ -10,7 +10,11 @@ from sites_conformes.core.models import Tag
 from wagtail.images import get_image_model
 from wagtail.images.tests.utils import get_test_image_file
 
-from numerique_gouv.blocks import CustomBlogRecentEntriesBlock, CustomEventsRecentEntriesBlocks
+from numerique_gouv.blocks import (
+    CustomBlogRecentEntriesBlock,
+    CustomEventsRecentEntriesBlocks,
+    CustomFullWidthBackgroundBlock,
+)
 from numerique_gouv.models import (
     NumeriqueBlogEntryPage,
     NumeriqueBlogIndexPage,
@@ -19,6 +23,10 @@ from numerique_gouv.models import (
     NumeriquePage,
 )
 from numerique_gouv.tests.base import NumeriqueTestCase
+
+
+def text_block(text):
+    return {"type": "text", "value": f"<p>{text}</p>"}
 
 
 class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
@@ -283,3 +291,30 @@ class NumeriqueBlocksRenderingTestCase(NumeriqueTestCase):
         response = self.client.get(self.page.url)
         self.assertContains(response, "Dernières actualités")
         self.assertContains(response, "Article mis en avant")
+
+
+class CustomFullWidthBackgroundBlockTestCase(NumeriqueTestCase):
+    def render(self, content):
+        block = CustomFullWidthBackgroundBlock()
+        return block.render(block.to_python({"content": content}))
+
+    def column(self, width, text):
+        return {"type": "custom_ajustable_column", "value": {"width": width, "content": [text_block(text)]}}
+
+    def test_consecutive_adjustable_columns_are_rendered_side_by_side(self):
+        html = self.render(
+            [text_block("Before"), self.column("8", "Left"), self.column("4", "Right"), text_block("After")]
+        )
+        # No raw StructBlock rendering ("width" / "content" labels)
+        self.assertNotIn("<dt>", html)
+        self.assertEqual(html.count("fr-grid-row fr-grid-row--gutters"), 1)
+        row = html[html.index("fr-grid-row") :]
+        self.assertLess(row.index("fr-col-lg-8"), row.index("Left"))
+        self.assertLess(row.index("Left"), row.index("fr-col-lg-4"))
+        self.assertLess(row.index("fr-col-lg-4"), row.index("Right"))
+        self.assertLess(html.index("Before"), html.index("fr-grid-row"))
+        self.assertLess(html.index("Right"), html.index("After"))
+
+    def test_columns_separated_by_another_block_are_in_separate_rows(self):
+        html = self.render([self.column("6", "A"), text_block("Between"), self.column("6", "B")])
+        self.assertEqual(html.count("fr-grid-row fr-grid-row--gutters"), 2)
