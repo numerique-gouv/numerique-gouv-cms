@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 18:25+0100\n"
+"POT-Creation-Date: 2026-12-17 17:29+0100\n"
 "PO-Revision-Date: 2026-11-18 12:22+0100\n"
 "Last-Translator: Sylvain Boissel <sylvain@boissel.dev>\n"
 "Language-Team: \n"
@@ -76,6 +76,9 @@ msgstr "Lien vers une page de la carte en bas à droite"
 msgid "Bottom right card URL link"
 msgstr "Lien externe de la carte en bas à droite"
 
+msgid "Content"
+msgstr "Contenu de la colonne"
+
 msgid "Main card"
 msgstr "Carte principale"
 
@@ -124,6 +127,60 @@ msgstr "Couleur du titre"
 msgid "Uses the French Design System colors"
 msgstr "Utilise les couleurs du système de design de l’État"
 
+msgid "Blog"
+msgstr "Actualités"
+
+msgid "Number of entries"
+msgstr "Nombre d’entrées"
+
+msgid "Filter by tag"
+msgstr "Filtrer par tag"
+
+msgid "Hide the card summaries"
+msgstr "Masquer le résumé des cartes"
+
+msgid "Block buttons"
+msgstr "Boutons du bloc"
+
+msgid "Event calendar"
+msgstr "Date et lieu de l’événement"
+
+msgid "Block button"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "Small"
+msgstr ""
+
+msgid "Medium"
+msgstr ""
+
+msgid "Large"
+msgstr ""
+
+msgid "Maximum height"
+msgstr "Hauteur maximale"
+
+msgid "Logos"
+msgstr "Logos"
+
+msgid "Logo wall"
+msgstr "Mur de logos"
+
+msgid "Text next to the logos"
+msgstr "Texte à côté des logos"
+
+msgid "Header with an image, text and logos"
+msgstr "En-tête avec image, texte et logos"
+
+msgid "Vertical card"
+msgstr ""
+
 msgid "Numerique components"
 msgstr "Composants Numerique.gouv.fr"
 
@@ -149,6 +206,18 @@ msgstr "Grille de composants"
 msgid "Page structure"
 msgstr "Structure de la page"
 
+msgid "Blog recent entries"
+msgstr "Actualités récentes"
+
+msgid "Website structure"
+msgstr "Structure de la page"
+
+msgid "Event calendar recent entries"
+msgstr ""
+
+msgid "Tab"
+msgstr ""
+
 msgid "Column content"
 msgstr "Contenue de la colonne"
 
@@ -160,9 +229,6 @@ msgstr "Bordure"
 
 msgid "Center content"
 msgstr "Centrer le contenu"
-
-msgid "Content"
-msgstr "Contenu de la colonne"
 
 msgid "Custom adjustable column"
 msgstr "Colonne ajustable"
@@ -185,18 +251,6 @@ msgstr "Nombre d’éléments à afficher"
 msgid "Items"
 msgstr "Composants"
 
-msgid "Blog"
-msgstr "Actualités"
-
-msgid "Number of entries"
-msgstr "Nombre d’entrées"
-
-msgid "Filter by tag"
-msgstr "Filtrer par tag"
-
-msgid "Block buttons"
-msgstr "Boutons du bloc"
-
 msgid "Title heading level"
 msgstr "Niveau de titre"
 
@@ -218,29 +272,11 @@ msgstr "Multi-colonnes"
 msgid "Spacer"
 msgstr "Espacement"
 
-msgid "Blog recent entries"
-msgstr "Actualités récentes"
-
-msgid "Website structure"
-msgstr "Structure de la page"
-
 msgid "Slider"
 msgstr "Carrousel"
 
-msgid "Logo"
-msgstr "Logo"
-
-msgid "Maximum height"
-msgstr "Hauteur maximale"
-
-msgid "Logos"
-msgstr "Logos"
-
-msgid "Logo wall"
-msgstr "Mur de logos"
-
-msgid "Event calendar"
-msgstr "Date et lieu de l’événement"
+msgid "Tabs"
+msgstr ""
 
 msgid "Headline cards"
 msgstr "Unes"
@@ -472,169 +508,197 @@ msgstr "Offres - Publics cible ( a supprimer )"
 msgid "Offer Type"
 msgstr "Offres - Type"
 
-msgid "No article found."
-msgstr "Pas d’actualité trouvée."
+msgid "Defaults to “Subscribe to our newsletter”."
+msgstr "Par défaut : « Abonnez-vous à notre lettre d’information »."
 
-msgid "See all news"
-msgstr "Voir toutes les actualités"
+msgid ""
+"Replaces the newsletter description of the site settings when filled in."
+msgstr ""
+"Remplace, s’il est rempli, la description de la lettre d’information des "
+"paramètres du site."
 
-msgid "See all communiques"
-msgstr "Consulter l'espace presse"
+msgid ""
+"Decorative illustration displayed to the right of the text, only if no "
+"social media link is set. Its bottom is aligned with the bottom of the block."
+msgstr ""
+"Illustration décorative affichée à droite du texte, seulement si aucun "
+"réseau social n’est renseigné. Son bas est aligné sur le bas du bloc."
 
-msgid "See all posts"
-msgstr "Voir toutes les actualités"
+msgid ""
+"The registration URL of the newsletter is set in the site settings "
+"(“Newsletter, social media and share links” tab)."
+msgstr ""
+"L’URL d’inscription à la lettre d’information se règle dans les paramètres "
+"du site (onglet « Lettre d’information, réseaux sociaux et liens de "
+"partage »)."
 
-msgid "Filter by category"
-msgstr "Filtrer par catégorie"
+msgid "Newsletter"
+msgstr "Lettre d’information"
 
-msgid "Filter by author"
-msgstr "Filtrer par auteur"
+#~ msgid "No article found."
+#~ msgstr "Pas d’actualité trouvée."
 
-msgid "Filter by source"
-msgstr "Filtrer par source"
+#~ msgid "See all news"
+#~ msgstr "Voir toutes les actualités"
 
-msgid "See all events"
-msgstr "Voir tous les événements"
+#~ msgid "See all communiques"
+#~ msgstr "Consulter l'espace presse"
 
-msgid "The directions"
-msgstr "Les directions"
+#~ msgid "See all posts"
+#~ msgstr "Voir toutes les actualités"
 
-msgid "The direction"
-msgstr "La direction"
+#~ msgid "Filter by category"
+#~ msgstr "Filtrer par catégorie"
 
-msgid "The road map"
-msgstr "La feuille de route"
+#~ msgid "Filter by author"
+#~ msgstr "Filtrer par auteur"
 
-msgid "Discover service"
-msgstr "Découvrir le service"
+#~ msgid "Filter by source"
+#~ msgstr "Filtrer par source"
 
-msgid "Open a new window"
-msgstr "Ouvre une nouvel fenêtre"
+#~ msgid "See all events"
+#~ msgstr "Voir tous les événements"
 
-msgid "carousel"
-msgstr "carrousel"
+#~ msgid "The directions"
+#~ msgstr "Les directions"
 
-msgid "slide"
-msgstr "diapositive"
+#~ msgid "The direction"
+#~ msgstr "La direction"
+
+#~ msgid "The road map"
+#~ msgstr "La feuille de route"
+
+#~ msgid "Discover service"
+#~ msgstr "Découvrir le service"
+
+#~ msgid "Open a new window"
+#~ msgstr "Ouvre une nouvel fenêtre"
+
+#~ msgid "carousel"
+#~ msgstr "carrousel"
+
+#~ msgid "slide"
+#~ msgstr "diapositive"
 
 #, python-format
-msgid "%(number)s of %(total)s"
-msgstr "%(number)s sur %(total)s"
+#~ msgid "%(number)s of %(total)s"
+#~ msgstr "%(number)s sur %(total)s"
 
-msgid "Previous slide"
-msgstr "Diapositive précédente"
+#~ msgid "Previous slide"
+#~ msgstr "Diapositive précédente"
 
-msgid "Previous"
-msgstr "Précédent"
+#~ msgid "Previous"
+#~ msgstr "Précédent"
 
 #, python-format
-msgid "Go to slide %(number)s"
-msgstr "Aller à la diapositive %(number)s"
+#~ msgid "Go to slide %(number)s"
+#~ msgstr "Aller à la diapositive %(number)s"
 
-msgid "Next slide"
-msgstr "Diapositive suivante"
+#~ msgid "Next slide"
+#~ msgstr "Diapositive suivante"
 
-msgid "Next"
-msgstr "Suivant"
+#~ msgid "Next"
+#~ msgstr "Suivant"
 
-msgid "Themes :"
-msgstr "Thématiques :"
+#~ msgid "Themes :"
+#~ msgstr "Thématiques :"
 
-msgid "Filters"
-msgstr "Filtres"
+#~ msgid "Filters"
+#~ msgstr "Filtres"
 
-msgid "Filter by page tag"
-msgstr "Filtrer par thématique numérique"
+#~ msgid "Filter by page tag"
+#~ msgstr "Filtrer par thématique numérique"
 
-msgid "Posts"
-msgstr "Articles"
+#~ msgid "Posts"
+#~ msgstr "Articles"
 
-msgid "Thématiques :"
-msgstr "Thématiques :"
+#~ msgid "Thématiques :"
+#~ msgstr "Thématiques :"
 
-msgid "Posted by:"
-msgstr "Posté par :"
+#~ msgid "Posted by:"
+#~ msgstr "Posté par :"
 
-msgid "Date:"
-msgstr "Date :"
+#~ msgid "Date:"
+#~ msgstr "Date :"
 
-msgid "Location:"
-msgstr "Lieu :"
+#~ msgid "Location:"
+#~ msgstr "Lieu :"
 
-msgid "Registration link:"
-msgstr "Lien d’enregistrement :"
+#~ msgid "Registration link:"
+#~ msgstr "Lien d’enregistrement :"
 
-msgid "News"
-msgstr "Actualités"
+#~ msgid "News"
+#~ msgstr "Actualités"
 
-msgid "See more news"
-msgstr "Voir plus d’actualités"
+#~ msgid "See more news"
+#~ msgstr "Voir plus d’actualités"
 
-msgid "Offers"
-msgstr "Offres"
+#~ msgid "Offers"
+#~ msgstr "Offres"
 
-msgid "See all offers"
-msgstr "Voir toutes les offres"
+#~ msgid "See all offers"
+#~ msgstr "Voir toutes les offres"
 
-msgid "Products"
-msgstr "Services"
+#~ msgid "Products"
+#~ msgstr "Services"
 
-msgid "See all services"
-msgstr "Voir tous les services"
+#~ msgid "See all services"
+#~ msgstr "Voir tous les services"
 
-msgid "Request DINUM’s expertise"
-msgstr "Solliciter les expertises de l’État"
+#~ msgid "Request DINUM’s expertise"
+#~ msgstr "Solliciter les expertises de l’État"
 
-msgid "Consult a reference document"
-msgstr "Consulter un document de référence"
+#~ msgid "Consult a reference document"
+#~ msgstr "Consulter un document de référence"
 
-msgid "Financing a digital project"
-msgstr "Financer un projet numérique"
+#~ msgid "Financing a digital project"
+#~ msgstr "Financer un projet numérique"
 
-msgid "Equipping public officials"
-msgstr "Outiller les agents publics"
+#~ msgid "Equipping public officials"
+#~ msgstr "Outiller les agents publics"
 
-msgid "Access the management tools"
-msgstr "Accéder aux outils de pilotage"
+#~ msgid "Access the management tools"
+#~ msgstr "Accéder aux outils de pilotage"
 
-msgid "You are ?"
-msgstr "Vous êtes ?"
+#~ msgid "You are ?"
+#~ msgstr "Vous êtes ?"
 
-msgid "Are you looking for?"
-msgstr "Vous recherchez ?"
+#~ msgid "Are you looking for?"
+#~ msgstr "Vous recherchez ?"
 
-msgid "Request DINUM’s numerique expertise"
-msgstr "Solliciter les expertises numériques de l’État"
+#~ msgid "Request DINUM’s numerique expertise"
+#~ msgstr "Solliciter les expertises numériques de l’État"
 
-msgid "See more expertises"
-msgstr "Voir plus d’expertises"
+#~ msgid "See more expertises"
+#~ msgstr "Voir plus d’expertises"
 
-msgid "See more document"
-msgstr "Voir plus de documents"
+#~ msgid "See more document"
+#~ msgstr "Voir plus de documents"
 
-msgid "See more offers"
-msgstr "Voir plus d’offres"
+#~ msgid "See more offers"
+#~ msgstr "Voir plus d’offres"
 
-msgid "See more tools"
-msgstr "Voir plus d’outils"
+#~ msgid "See more tools"
+#~ msgstr "Voir plus d’outils"
 
-msgid "Digital technology to simplify citizen procedures"
-msgstr "Le numérique au service de la simplification des démarches citoyennes"
+#~ msgid "Digital technology to simplify citizen procedures"
+#~ msgstr ""
+#~ "Le numérique au service de la simplification des démarches citoyennes"
 
-msgid "See more services"
-msgstr "Afficher plus de services"
+#~ msgid "See more services"
+#~ msgstr "Afficher plus de services"
 
-msgid "Le numérique au service des entreprises"
-msgstr "Le numérique au service des entreprises"
+#~ msgid "Le numérique au service des entreprises"
+#~ msgstr "Le numérique au service des entreprises"
 
-msgid "Digital technology to improve the efficiency of public officials"
-msgstr "Le numérique au service de l’efficacité des agents publics"
+#~ msgid "Digital technology to improve the efficiency of public officials"
+#~ msgstr "Le numérique au service de l’efficacité des agents publics"
 
-msgid "Discover others services"
-msgstr "Autres services en accélération et Startups d’État"
+#~ msgid "Discover others services"
+#~ msgstr "Autres services en accélération et Startups d’État"
 
-msgid "Discover"
-msgstr "Découvrir"
+#~ msgid "Discover"
+#~ msgstr "Découvrir"
 
 #~ msgid "Major areas"
 #~ msgstr "Grands domaines d’action"

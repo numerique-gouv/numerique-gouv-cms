@@ -1,0 +1,50 @@
+{% load i18n static wagtailcore_tags wagtailimages_tags %}
+{# Same as sites_conformes_core/heros/hero_image_text.html, followed by a row with a text and logos #}
+{# djlint: off H021 #}
+<div style="{% if value.layout.background_color %}background-color: var(--background-alt-{{ value.layout.background_color }});
+            {% endif %} min-height: 350px">
+  <div class="fr-container fr-py-3w">
+    <div class="fr-grid-row fr-grid-row--middle fr-grid-row--center {{ value.layout.vertical_margin }}">
+      <div class="fr-col-md-6 {% if value.text_content.position == 'right' %} cmsfr-order__2 fr-pl-md-8v {% else %} fr-pr-md-8v {% endif %}">
+        {% include "sites_conformes_core/heros/_hero_text_content.html" %}
+        {% include "sites_conformes_core/heros/_hero_buttons.html" %}
+      </div>
+      <div class="fr-col-md-6">
+        {% with header_image=value.image_rendition %}
+          {% if header_image %}
+            <div class="cmsfr-hero-media{% if value.image_size %} cmsfr-hero-media--{{ value.image_size }}{% endif %}">
+              <img class="{% if value.image_format %}fr-responsive-img {{ value.image_format }}{% else %}cmsfr-hero-img{% endif %}"
+                   src="{{ header_image.full_url }}"
+                   alt="{{ header_image.alt }}" />
+            </div>
+          {% endif %}
+        {% endwith %}
+      </div>
+    </div>
+    {% if value.logos_text or value.logos %}
+      <div class="ng-hero-logos">
+        {% if value.logos_text %}<div class="ng-hero-logos__text fr-text--sm">{{ value.logos_text|richtext }}</div>{% endif %}
+        {% if value.logos %}
+          <ul class="ng-hero-logos__list">
+            {% for logo in value.logos %}
+              <li>
+                {% if logo.link %}
+                  <a href="{{ logo.link }}"
+                     {% if logo.link.0 != '/' and request.get_host not in logo.link %}target="_blank" rel="noopener noreferrer"{% endif %}>
+                    {% image logo.image original %}
+                    {% if logo.link.0 != "/" and request.get_host not in logo.link %}
+                      <span class="fr-sr-only">{% translate "Opens a new window" %}</span>
+                    {% endif %}
+                  </a>
+                {% else %}
+                  {% image logo.image original %}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{# djlint: on #}

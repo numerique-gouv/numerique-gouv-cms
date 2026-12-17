@@ -115,3 +115,129 @@
 
 .ng-break-word
   word-break: break-word
+
+// Logo wall (numerique_gouv/blocks/logo_wall.html)
+
+.ng-logo-wall
+  display: flex
+  flex-wrap: wrap
+  justify-content: center
+  align-items: center
+  gap: 2rem 3rem
+  list-style: none
+  margin: 0 0 2rem
+  padding: 0
+  li
+    padding: 0
+  a
+    background-image: none
+  img
+    display: block
+    width: auto
+    height: auto
+    max-width: 10rem
+    max-height: var(--ng-logo-max-height, 4.5rem)
+    object-fit: contain
+
+// Header with logos (numerique_gouv/heros/hero_image_text_logos.html)
+
+.ng-hero-logos
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 1.5rem 3rem
+  margin-top: 1.5rem
+  padding-top: 1.5rem
+  border-top: 1px solid var(--border-default-blue-france)
+
+.ng-hero-logos__text
+  flex: 1 1 20rem
+  max-width: 26rem
+  color: var(--text-mention-grey)
+  p:last-child
+    margin-bottom: 0
+
+.ng-hero-logos__list
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 1.5rem 2.5rem
+  list-style: none
+  margin: 0
+  padding: 0
+  li
+    padding: 0
+  a
+    background-image: none
+  img
+    display: block
+    width: auto
+    height: 36px
+
+// Bulleted lists of the card descriptions and of the newsletter: check marks, left aligned
+
+// The DSFR orders the card content (title 2, description 3): the list follows the description
+.fr-card__content > ul:not([class])
+  order: 3
+
+
+.fr-card__content > ul:not([class]),
+.ng-follow__text ul:not([class])
+  list-style: none
+  margin: .75rem 0 0
+  padding: 0
+  text-align: left
+  li
+    position: relative
+    padding: 0 0 .5rem 2rem
+    font-size: .875rem
+    line-height: 1.5rem
+    &::before
+      content: ""
+      position: absolute
+      left: 0
+      top: .125rem
+      width: 1.25rem
+      height: 1.25rem
+      background: var(--text-action-high-blue-france)
+      -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 width=%2224%22 height=%2224%22%3E%3Cpath d=%22M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10zm0-2a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm-.997-4L6.76 11.757l1.414-1.414 2.829 2.829 5.656-5.657 1.415 1.414L11.003 16z%22/%3E%3C/svg%3E") center/contain no-repeat
+      mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 width=%2224%22 height=%2224%22%3E%3Cpath d=%22M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10zm0-2a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm-.997-4L6.76 11.757l1.414-1.414 2.829 2.829 5.656-5.657 1.415 1.414L11.003 16z%22/%3E%3C/svg%3E") center/contain no-repeat
+
+// Newsletter with an illustration (sites_conformes_core/blocks/follow.html)
+
+.fr-follow:has(.ng-follow--illustrated)
+  padding: 3.5rem 0 0
+  overflow: hidden
+
+.fr-follow .ng-follow--illustrated
+  align-items: flex-end
+  gap: 4rem
+  > .ng-follow__text
+    flex: 1.6 1 0
+    max-width: none
+    padding-bottom: 3.5rem
+
+.ng-follow__text > .fr-text--sm p:last-child
+  margin-bottom: 0
+
+.ng-follow__text .fr-btns-group
+  margin-top: 1rem
+
+.ng-follow__image
+  flex: 1 1 0
+  align-self: flex-end
+  img
+    display: block
+    width: 100%
+    max-width: 480px
+    height: auto
+
+@media (max-width: 767px)
+  .fr-follow .ng-follow--illustrated
+    gap: 1.5rem
+    > .ng-follow__text
+      padding-bottom: 0
+  .ng-follow__image img
+    max-height: 400px
+    width: auto
+    margin: 0 auto

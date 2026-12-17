@@ -19,6 +19,7 @@ from wagtail.utils.file import hash_filelike
 from numerique_gouv.management.commands.create_ariane_home import IMAGES_DIR
 from numerique_gouv.models import (
     HubPages,
+    NewsletterSettings,
     NumeriqueBlogEntryPage,
     NumeriqueBlogIndexPage,
     NumeriqueEventPage,
@@ -158,49 +159,54 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         root.hero.stream_block.clean(root.hero)
         root.body.stream_block.clean(root.body)
 
-        # "Le rôle de l'Ariane": three tiles with the pictograms of the mockup
-        role_grid = root.body[1].value["content"][1].value
-        self.assertEqual([item.block_type for item in role_grid["items"]], ["tile"] * 3)
-        self.assertEqual(role_grid["items"][0].value["image"].title, "Ariane – role-piloter")
+        # Header: text, image and buttons, then the text and the four logos of the mockup
+        hero = root.hero[0]
+        self.assertEqual(hero.block_type, "hero_text_image_logos")
+        self.assertIn("500 000 agents", str(hero.value["logos_text"]))
+        self.assertEqual(
+            [logo["image"].title for logo in hero.value["logos"]],
+            [f"Ariane – logo-{name}" for name in ["la-suite", "proconnect", "franceconnect", "data-gouv"]],
+        )
+
+        # "Le rôle de l'Ariane": three cards with the illustrations of the mockup and a bulleted list
+        role_grid = root.body[0].value["content"][1].value
+        self.assertEqual([item.block_type for item in role_grid["items"]], ["card"] * 3)
+        piloter = role_grid["items"][0].value
+        self.assertEqual(piloter["image"].title, "Ariane – role-piloter")
+        self.assertIn("<li>Doctrine cloud</li>", str(piloter["description"]))
 
         # "Les thématiques que nous portons": each tile has the pictogram of its theme
-        themes_grid = root.body[3].value["content"][1].value
+        themes_grid = root.body[2].value["content"][1].value
         self.assertEqual(
             [tile.value["image"].title for tile in themes_grid["items"]][:2],
             ["Ariane – theme-intelligence-artificielle", "Ariane – theme-cloud"],
         )
 
         # "Questions fréquentes": the direct accesses are a list of tags
-        quick_access = root.body[9].value["content"][2]
+        quick_access = root.body[8].value["content"][2]
         self.assertEqual(quick_access.block_type, "tags_list")
         self.assertEqual(len(quick_access.value), 4)
-        self.assertEqual(root.body[9].value["content"][3].block_type, "accordions")
+        self.assertEqual(root.body[8].value["content"][3].block_type, "accordions")
         # Nested in a section, the tags are rendered (see templates/sites_conformes_core/blocks/tags_list.html)
         html = quick_access.render()
         self.assertIn("Se connecter à Résana", html)
         self.assertNotIn("bg_color_class", html)
 
-        # Reassurance band: the text and the four logos of the mockup
-        logos = root.body[0].value["content"][0].value["columns"][1].value["content"][0].value["items"]
-        self.assertEqual(
-            [logo.value["image"].title for logo in logos],
-            [f"Ariane – logo-{name}" for name in ["la-suite", "proconnect", "franceconnect", "data-gouv"]],
-        )
         self.assertEqual(
             [block.block_type for block in root.body],
-            ["fullwidthbackground"] * 5 + ["vertical_highlight_cards"] + ["fullwidthbackground"] * 5,
+            ["fullwidthbackground"] * 4 + ["vertical_highlight_cards"] + ["fullwidthbackground"] * 4,
         )
 
         # "Des services prêts à l'emploi": a large card and two stacked ones, then the other services
-        highlight = root.body[5].value
+        highlight = root.body[4].value
         self.assertEqual(
             [highlight[key]["title"] for key in ["main_card", "secondary_card", "tertiary_card"]],
             ["La Suite", "L’Assistant", "FranceConnect"],
         )
-        self.assertEqual(len(root.body[6].value["content"][0].value["items"]), 2)
+        self.assertEqual(len(root.body[5].value["content"][0].value["items"]), 2)
 
         # "Nos partenaires": the logos share a common height in a logo wall
-        logo_wall = root.body[7].value["content"][1]
+        logo_wall = root.body[6].value["content"][1]
         self.assertEqual(logo_wall.block_type, "logo_wall")
         self.assertEqual(logo_wall.value["logos"][0]["image"].title, "Ariane – partner-inria")
         self.assertEqual(logo_wall.value["logos"][0]["image"].contextual_alt_text, "Inria")
@@ -250,7 +256,7 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         self.call_command()
 
         root = self.get_root()
-        tabs = root.body[2].value["content"][1].value
+        tabs = root.body[1].value["content"][1].value
         self.assertEqual(
             [(tab.value["title"], tab.value["content"][0].block_type) for tab in tabs],
             [
@@ -266,6 +272,11 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         for title in ["Article 1", "Événement à venir", "Communiqué de presse"]:
             self.assertIn(title, html)
         self.assertNotIn("JJ/MM/AAAA", html)
+        # As in the mockup, the news cards have no summary
+        self.assertTrue(all(tab.value["content"][0].value["hide_description"] for tab in tabs))
+        news_html = html.split("<h2>Actualités</h2>")[1].split("Les thématiques que nous portons")[0]
+        self.assertIn("Article 1", news_html)
+        self.assertNotIn("fr-card__desc", news_html)
 
     def test_update_news_replaces_the_news_section_of_an_existing_home(self):
         self.call_command()
@@ -274,8 +285,8 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         for slug in ["agenda", "espace-presse"]:
             root.get_children().get(slug=slug).delete()
         body = list(root.body.raw_data)
-        old_tabs = body[2]["value"]["content"][1]["value"]
-        body[2]["value"]["content"][1]["value"] = old_tabs[:1]
+        old_tabs = body[1]["value"]["content"][1]["value"]
+        body[1]["value"]["content"][1]["value"] = old_tabs[:1]
         root.body = body
         root.save_revision().publish()
         block_types = [block["type"] for block in root.body.raw_data]
@@ -286,7 +297,7 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         root = self.get_root()
         self.assertEqual([block["type"] for block in root.body.raw_data], block_types)
         self.assertEqual(list(root.hero.raw_data), hero)
-        self.assertEqual(len(root.body[2].value["content"][1].value), 3)
+        self.assertEqual(len(root.body[1].value["content"][1].value), 3)
         self.assertTrue(NumeriqueEventsIndexPage.objects.child_of(root).filter(slug="agenda").exists())
         self.assertTrue(NumeriqueBlogIndexPage.objects.child_of(root).filter(slug="espace-presse").exists())
         root.body.stream_block.clean(root.body)
@@ -294,19 +305,92 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         self.assertIn("Événement à venir", html)
         self.assertIn("Communiqué de presse", html)
 
-        # Run again: the pages are not copied twice
+        # Run again, with the generic option: the pages are not copied twice
         page_count = Page.objects.count()
-        call_command("create_ariane_home", update_news=True, stdout=StringIO())
+        call_command("create_ariane_home", update_section="news", stdout=StringIO())
         self.assertEqual(Page.objects.count(), page_count)
 
-    def test_update_news_without_home_page(self):
-        stdout = StringIO()
-        page_count = Page.objects.count()
+    def test_update_section_without_home_page(self):
+        for section in ["hero", "role", "news", "newsletter"]:
+            with self.subTest(section=section):
+                stdout = StringIO()
+                page_count = Page.objects.count()
 
-        call_command("create_ariane_home", update_news=True, stdout=stdout)
+                call_command("create_ariane_home", update_section=section, stdout=stdout)
 
-        self.assertIn("No accueil-ariane page", stdout.getvalue())
-        self.assertEqual(Page.objects.count(), page_count)
+                self.assertIn("No accueil-ariane page", stdout.getvalue())
+                self.assertEqual(Page.objects.count(), page_count)
+
+    def make_previous_version(self):
+        """
+        Turns the created home page into the previous version of the mockup: header without logos,
+        role tiles and newsletter section in the body, no newsletter settings.
+        """
+        self.call_command()
+        root = self.get_root()
+        hero = dict(root.hero.raw_data[0])
+        hero["type"] = "hero_text_image"
+        hero["value"] = {k: v for k, v in hero["value"].items() if k not in ["logos_text", "logos"]}
+        role = {
+            "type": "fullwidthbackground",
+            "value": {"content": [{"type": "text", "value": "<h2>Le rôle de l’Ariane</h2>"}]},
+        }
+        newsletter = {
+            "type": "fullwidthbackground",
+            "value": {"content": [{"type": "text", "value": "<h2>Abonnez-vous à la lettre de l’Ariane</h2>"}]},
+        }
+        body = list(root.body.raw_data)
+        root.hero = [hero]
+        root.body = [role, *body[1:], newsletter]
+        root.save_revision().publish()
+        NewsletterSettings.objects.all().delete()
+        return root
+
+    def test_update_hero_only_replaces_the_header(self):
+        root = self.make_previous_version()
+        body = list(root.body.raw_data)
+
+        call_command("create_ariane_home", update_section="hero", stdout=StringIO())
+
+        root = self.get_root()
+        self.assertEqual(root.hero[0].block_type, "hero_text_image_logos")
+        self.assertEqual(list(root.body.raw_data), body)
+        root.hero.stream_block.clean(root.hero)
+        html = self.get_home_html()
+        self.assertIn("ng-hero-logos", html)
+
+    def test_update_role_replaces_the_role_section_only(self):
+        root = self.make_previous_version()
+        block_types = [block["type"] for block in root.body.raw_data]
+        hero = list(root.hero.raw_data)
+
+        call_command("create_ariane_home", update_section="role", stdout=StringIO())
+
+        root = self.get_root()
+        self.assertEqual([block["type"] for block in root.body.raw_data], block_types)
+        self.assertEqual(list(root.hero.raw_data), hero)
+        role_grid = root.body[0].value["content"][1].value
+        self.assertEqual([item.block_type for item in role_grid["items"]], ["card"] * 3)
+        root.body.stream_block.clean(root.body)
+        self.assertIn("<li>Doctrine cloud</li>", self.get_home_html())
+
+    def test_update_newsletter_configures_the_site_and_removes_the_body_section(self):
+        root = self.make_previous_version()
+        body_count = len(root.body.raw_data)
+
+        call_command("create_ariane_home", update_section="newsletter", stdout=StringIO())
+
+        root = self.get_root()
+        self.assertEqual(len(root.body.raw_data), body_count - 1)
+        self.assertNotIn("Abonnez-vous", str(root.body.raw_data))
+        site = Site.objects.get(hostname="ariane.localhost")
+        newsletter = NewsletterSettings.for_site(site)
+        self.assertEqual(newsletter.image.title, "Ariane – newsletter-phone")
+        self.assertTrue(newsletter.show_newsletter_block())
+        html = self.get_home_html()
+        self.assertIn("Abonnez-vous à la lettre de l’Ariane", html)
+        self.assertIn("<li>Les produits lancés ou mis à jour</li>", html)
+        self.assertIn("ng-follow--illustrated", html)
 
     def test_menus_belong_to_the_new_site_only(self):
         self.call_command()
@@ -355,7 +439,7 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         image.refresh_from_db()
         with (IMAGES_DIR / "role-piloter.svg").open("rb") as file:
             self.assertEqual(image.file_hash, hash_filelike(file))
-        self.assertEqual((image.width, image.height), (96, 96))
+        self.assertEqual((image.width, image.height), (272, 153))
         self.assertEqual(get_image_model().objects.filter(title="Ariane – role-piloter").count(), 1)
 
     def test_update_images_only_replaces_the_changed_images(self):

@@ -1,5 +1,5 @@
 {% extends "sites_conformes_core/standalone.html" %}
-{% load static %}
+{% load i18n static %}
 
 {# Adds the numerique.gouv.fr stylesheet on every page #}
 {% block extra_css %}
@@ -7,3 +7,15 @@
   <link href="{% static 'numerique_gouv/css/numerique_gouv.css' %}"
         rel="stylesheet" />
 {% endblock extra_css %}
+
+{# The newsletter block is also shown when only the rich text of NewsletterSettings is filled in #}
+{% block follow_newsletter_social_media %}
+  {% with config=settings.sites_conformes_core.CmsDsfrConfig newsletter=settings.numerique_gouv.NewsletterSettings %}
+    {% if newsletter.show_newsletter_block or config.show_social_block %}
+      <aside id="cmsfr-block-follow"
+             aria-label="{% if newsletter.show_newsletter_block and config.show_social_block %}{% translate "Newsletter and social media" %}{% elif newsletter.show_newsletter_block %}{% translate "Newsletter" %}{% else %}{% translate "Social media" %}{% endif %}">
+        {% include "sites_conformes_core/blocks/follow.html" %}
+      </aside>
+    {% endif %}
+  {% endwith %}
+{% endblock follow_newsletter_social_media %}

@@ -12,11 +12,15 @@ from wagtail.images import get_image_model
 from wagtail.models import Page, Site
 from wagtail.utils.file import hash_filelike
 
-from numerique_gouv.models import NumeriqueBlogIndexPage, NumeriqueEventsIndexPage, NumeriquePage
+from numerique_gouv.models import NewsletterSettings, NumeriqueBlogIndexPage, NumeriqueEventsIndexPage, NumeriquePage
 
 IMAGES_DIR = Path(__file__).resolve().parent / "ariane_images"
 ROOT_SLUG = "accueil-ariane"
 JOBS_URL = "https://www.welcometothejungle.com/fr/companies-v1/numerique.gouv"
+NEWSLETTER_URL = "https://korli.fr/dinum"
+
+# Sections that --update-section can replace on an existing home page (see the update_* methods)
+SECTIONS = ["hero", "role", "news", "newsletter"]
 
 # Menu target pages: (key, title, slug, slug of the page to copy from the default site or None)
 # "Plan du site" is not listed: the footer template already links to the built-in sitemap view (/plan-du-site/)
@@ -188,7 +192,8 @@ class Command(BaseCommand):
     of the pages of the default site (when they exist) or empty pages, so that the default site is left untouched.
     If the root page already exists, only the missing entries of the top menu are added.
     With --update-images, only the images are imported again (see import_images), nothing else is changed.
-    With --update-news, only the news section of the existing home page is updated (see update_news).
+    With --update-section, only one section of the existing home page is updated (see the update_* methods);
+    --update-news is kept as an alias of --update-section news.
     """
 
     def add_arguments(self, parser):
@@ -206,10 +211,15 @@ class Command(BaseCommand):
             help="Only import the images again, replacing those whose file changed, without touching the pages",
         )
         parser.add_argument(
+            "--update-section",
+            choices=SECTIONS,
+            help="Only update this section of the existing home page: hero (header with the logos), "
+            "role, news (also copies the missing news, events and press pages) or newsletter (site settings)",
+        )
+        parser.add_argument(
             "--update-news",
             action="store_true",
-            help="Only update the news section of the existing home page: copies the missing news, events "
-            "and press pages, and replaces the tabs of the section",
+            help="Alias of --update-section news",
         )
 
     def handle(self, *args, **options):
@@ -221,9 +231,10 @@ class Command(BaseCommand):
         # The pages to copy come from the default site, looked up before the new site is created
         self.source_root = get_default_site().root_page
 
-        if options["update_news"]:
+        section = "news" if options["update_news"] else options["update_section"]
+        if section:
             with transaction.atomic():
-                self.update_news(root_node)
+                self.update_section(root_node, section)
             return
 
         existing_root = root_node.get_children().filter(slug=ROOT_SLUG).first()
@@ -246,6 +257,7 @@ class Command(BaseCommand):
             self.images = self.import_images()
             self.create_menu_pages()
             self.configure_site()
+            self.configure_newsletter()
             self.create_menus()
             self.fill_home_page()
 
@@ -346,6 +358,32 @@ class Command(BaseCommand):
         config.search_bar = True
         config.save()
 
+    def configure_newsletter(self):
+        """
+        The newsletter block is displayed above the footer of every page of the site:
+        its registration URL comes from the Sites Conformes settings, its text and illustration from ours.
+        """
+        benefits = [
+            "Les nouvelles doctrines et règles à appliquer",
+            "Les produits lancés ou mis à jour",
+            "Les événements et rendez-vous à venir",
+            "Une sélection d’actualités du numérique de l’État",
+        ]
+        config = CmsDsfrConfig.for_site(self.site)
+        config.newsletter_url = NEWSLETTER_URL
+        # Fallback text, used if the rich text below is emptied
+        config.newsletter_description = "Une fois par mois, l’essentiel du numérique de l’État dans votre boîte."
+        config.save()
+
+        newsletter = NewsletterSettings.for_site(self.site)
+        newsletter.title = "Abonnez-vous à la lettre de l’Ariane"
+        newsletter.text = (
+            f"<p>Une fois par mois, l’essentiel du numérique de l’État dans votre boîte :</p>{bullet_list(benefits)}"
+        )
+        newsletter.image = self.images["newsletter-phone"]
+        newsletter.save()
+        self.stdout.write(self.style.SUCCESS("Newsletter configured"))
+
     def menu_link(self, text: str, link: dict) -> dict:
         return {"type": "link", "value": {**link, "text": text}}
 
@@ -423,46 +461,86 @@ class Command(BaseCommand):
 
     # Home page
 
-    def update_news(self, root_node: Page):
+    def update_section(self, root_node: Page, section: str):
         """
-        Updates the news section of an existing home page: the news, events and press pages are copied
-        under the root page if missing, and the section with the tabs is replaced. The rest of the page is kept.
+        Updates one section of an existing home page, the rest of the page being kept.
+        The sections of the body are found by the title of their first text block.
         """
         root = root_node.get_children().filter(slug=ROOT_SLUG).first()
         if not root:
-            self.stdout.write(self.style.WARNING(f"No {ROOT_SLUG} page: news section not updated"))
+            self.stdout.write(self.style.WARNING(f"No {ROOT_SLUG} page: {section} section not updated"))
             return
 
         self.root = root.specific
+        self.site = Site.objects.filter(root_page=self.root).first()
+        self.images = self.import_images()
         children = self.root.get_children()
-        self.pages = {}
+        self.pages = {key: children.filter(slug=slug).first() for key, _title, slug, _source in MENU_PAGES}
+        getattr(self, f"update_{section}")()
+        self.root.save_revision().publish()
+        self.stdout.write(self.style.SUCCESS(f"{section.capitalize()} section of the {ROOT_SLUG} page updated"))
+
+    def menu_page(self, key: str) -> Page:
+        """A page of the menus, created (or copied) if it is missing from an existing site."""
+        if not self.pages.get(key):
+            title, slug, source_slug = next((t, s, src) for k, t, s, src in MENU_PAGES if k == key)
+            self.pages[key] = self.copy_or_create(self.root, title, slug, source_slug)
+        return self.pages[key]
+
+    def find_body_section(self, body: list, title: str) -> int | None:
+        """Index of the full width section whose first text block contains the given title."""
+        for index, block in enumerate(body):
+            if block["type"] != "fullwidthbackground":
+                continue
+            texts = [child["value"] for child in block["value"].get("content", []) if child["type"] == "text"]
+            if texts and title in texts[0]:
+                return index
+        return None
+
+    def replace_body_section(self, title: str, new_section: dict | None):
+        """
+        Replaces the section of the body found by its title, or removes it if `new_section` is None.
+        A missing section is added at the end of the body (or nothing is done when removing it).
+        """
+        body = list(self.root.body.raw_data)
+        index = self.find_body_section(body, title)
+        if index is None:
+            if new_section is None:
+                return
+            self.stdout.write(self.style.WARNING(f"No “{title}” section: it is added at the end of the page"))
+            body.append(new_section)
+        elif new_section is None:
+            del body[index]
+        else:
+            body[index] = new_section
+        self.root.body = body
+
+    def update_hero(self):
+        self.menu_page("ariane")
+        # The former reassurance band of the body, now part of the header, is to be removed by hand
+        self.root.hero = [self.hero()]
+
+    def update_role(self):
+        self.replace_body_section("Le rôle de l’Ariane", self.role_section())
+
+    def update_news(self):
+        children = self.root.get_children()
         for key, title, slug, source_slug, page_class in NEWS_PAGES:
             page = children.filter(slug=slug).first()
             self.pages[key] = page or self.copy_or_create(self.root, title, slug, source_slug, page_class=page_class)
+        self.replace_body_section("<h2>Actualités</h2>", self.news_section())
 
-        body = list(self.root.body.raw_data)
-        index = next(
-            (
-                i
-                for i, block in enumerate(body)
-                if block["type"] == "fullwidthbackground"
-                and any(child["type"] == "tabs" for child in block["value"].get("content", []))
-            ),
-            None,
-        )
-        if index is None:
-            self.stdout.write(self.style.WARNING(f"No news section in the {ROOT_SLUG} page: nothing to update"))
-            return
-
-        body[index] = self.news_section()
-        self.root.body = body
-        self.root.save_revision().publish()
-        self.stdout.write(self.style.SUCCESS(f"News section of the {ROOT_SLUG} page updated"))
+    def update_newsletter(self):
+        if self.site:
+            self.configure_newsletter()
+        else:
+            self.stdout.write(self.style.WARNING(f"No site is rooted on the {ROOT_SLUG} page: settings not updated"))
+        # The newsletter is now displayed by the site settings, above the footer
+        self.replace_body_section("Abonnez-vous à la lettre", None)
 
     def fill_home_page(self):
         self.root.hero = [self.hero()]
         self.root.body = [
-            self.reassurance_section(),
             self.role_section(),
             self.news_section(),
             self.themes_section(),
@@ -470,44 +548,13 @@ class Command(BaseCommand):
             self.partners_section(),
             self.digital_state_section(),
             self.faq_section(),
-            self.newsletter_section(),
         ]
         self.root.save_revision().publish()
         self.stdout.write(self.style.SUCCESS(f"Content of the {ROOT_SLUG} page created"))
 
     def hero(self) -> dict:
-        return {
-            "type": "hero_text_image",
-            "value": {
-                "text_content": {
-                    "hero_title": "Vos projets IA & numériques commencent ici.",
-                    "hero_subtitle": "<p>L’Ariane vous accompagne dans la conception et l’utilisation des produits "
-                    "numériques de l’État, vous permettant d’accélérer dans la bonne direction à chaque prise "
-                    "de décision.</p>",
-                    "position": "left",
-                },
-                "buttons": [
-                    button("Lancer un projet", page_link(self.root))["value"],
-                    button("Découvrir l’Ariane", page_link(self.pages["ariane"]), secondary=True)["value"],
-                ],
-                "image": image_value(self.images["hero-radar"]),
-                "image_format": "fr-responsive-img--1x1",
-                "image_size": "",
-                "layout": {"background_color": "", "top_margin": 5, "bottom_margin": 5},
-            },
-        }
-
-    def reassurance_section(self) -> dict:
-        # The mockup scrolls the logos in a marquee: here they are a static row
         logos = [
-            {
-                "type": "image",
-                "value": {
-                    "image": image_value(self.images[f"logo-{key}"], alt=name),
-                    "width": "",
-                    "image_ratio": "original",
-                },
-            }
+            {"image": image_value(self.images[f"logo-{key}"], alt=name), "link": ""}
             for key, name in [
                 ("la-suite", "La Suite"),
                 ("proconnect", "ProConnect"),
@@ -515,82 +562,63 @@ class Command(BaseCommand):
                 ("data-gouv", "data.gouv.fr"),
             ]
         ]
-        return section(
-            [
-                multicolumns(
-                    [
-                        column(
-                            [
-                                text(
-                                    "<p>Conçus et opérés par l’Ariane, ces services sont utilisés par plus de "
-                                    "500 000 agents et 45 millions d’usagers.</p>"
-                                )
-                            ],
-                            width="3",
-                        ),
-                        column(
-                            [
-                                {
-                                    "type": "item_grid",
-                                    "value": {
-                                        "column_width": "3",
-                                        "horizontal_align": "center",
-                                        "vertical_align": "middle",
-                                        "items": logos,
-                                    },
-                                }
-                            ],
-                            width="9",
-                        ),
-                    ],
-                    vertical_align="middle",
-                )
-            ]
-        )
+        return {
+            "type": "hero_text_image_logos",
+            "value": {
+                "text_content": {
+                    "hero_title": "Le socle commun du numérique de l’État.",
+                    "hero_subtitle": "<p>L’Ariane conçoit et opère des produits numériques sûrs, souverains et "
+                    "maîtrisés pour aider les équipes administratives à accélérer dans la bonne direction.</p>",
+                    "position": "left",
+                },
+                "buttons": [button("Découvrir l’Ariane", page_link(self.pages["ariane"]))["value"]],
+                "image": image_value(self.images["hero-radar"]),
+                "image_format": "fr-responsive-img--1x1",
+                "image_size": "",
+                "layout": {"background_color": "blue-france", "top_margin": 5, "bottom_margin": 5},
+                # The row below the separator line of the mockup
+                "logos_text": "<p>Conçus et opérés par l’Ariane, ces produits sont utilisés par plus de "
+                "500 000 agents et 46 millions d’usagers.</p>",
+                "logos": logos,
+            },
+        }
 
     def role_section(self) -> dict:
-        # (title, description, items, link label, target page, pictogram from the mockup)
+        # (title, description, items, illustration from the mockup)
         roles = [
             (
                 "Piloter",
                 "Fixer la stratégie et les doctrines du numérique de l’État",
                 ["Doctrine cloud", "Doctrine IA", "Contrôle des grands projets", "Cohérence budgétaire"],
-                "Piloter un projet",
-                self.pages["rules"],
                 "role-piloter",
             ),
             (
                 "Expertiser",
                 "Définir les architectures de référence et les standards",
                 ["Architecture de référence IA", "Valorisation des données de l’État", "Technologies à fort enjeu"],
-                "Expertiser un projet",
-                self.pages["themes"],
                 "role-expertiser",
             ),
             (
                 "Construire",
-                "Mettre à disposition et opérer les infrastructures et services partagés",
+                "Mettre à disposition et opérer les infrastructures et produits partagés",
                 ["La Suite", "FranceConnect", "data.gouv.fr"],
-                "Construire un projet",
-                self.pages["services"],
                 "role-construire",
             ),
         ]
-        tiles = [
+        # Not clickable for now (no target page yet): no link
+        cards = [
             {
-                "type": "tile",
+                "type": "card",
                 "value": {
                     "title": title,
                     "heading_tag": "h3",
-                    # Tile descriptions only support paragraphs: one item per line
-                    "description": f"<p>{description}</p><p>{'<br/>'.join(items)}</p>",
-                    "image": image_value(self.images[pictogram]),
-                    "link": page_link(page),
-                    # The whole tile is the link: its label is shown as the detail text
-                    "detail_text": link_text,
+                    "description": f"<p>{description}</p>{bullet_list(items)}",
+                    # 16:9 illustration on a light blue background
+                    "image": image_value(self.images[illustration]),
+                    "image_ratio": "fr-ratio-16x9",
                 },
             }
-            for title, description, items, link_text, page, pictogram in roles
+            for title, description, items, illustration in roles
         ]
         return section(
             [
@@ -598,7 +626,7 @@ class Command(BaseCommand):
                     "<h2>Le rôle de l’Ariane</h2><p>Trois fonctions, une ambition : doter l’État, d’ici dix ans, "
                     "d’un socle numérique unifié, sûr et maîtrisé.</p>"
                 ),
-                item_grid(tiles, column_width="4"),
+                item_grid(cards, column_width="4"),
             ],
             bg_color="grey",
         )
@@ -612,6 +640,8 @@ class Command(BaseCommand):
                 page_field: page.id,
                 "entries_count": 3,
                 "show_filters": False,
+                # As in the mockup: title, tag, date and image only
+                "hide_description": True,
             },
         }
 
@@ -862,23 +892,4 @@ class Command(BaseCommand):
                     ],
                 },
             ]
-        )
-
-    def newsletter_section(self) -> dict:
-        benefits = [
-            "Les nouvelles doctrines et règles à appliquer",
-            "Les services lancés ou mis à jour",
-            "Les événements et rendez-vous à venir",
-            "Une sélection d’actualités du numérique de l’État",
-        ]
-        return section(
-            [
-                text(
-                    "<h2>Abonnez-vous à la lettre de l’Ariane</h2><p>Une fois par mois, l’essentiel du numérique de "
-                    f"l’État dans votre boîte :</p>{bullet_list(benefits)}"
-                ),
-                # No newsletter form block exists: the button target is to be set in the admin
-                buttons_list(button("S’abonner", page_link(self.root))),
-            ],
-            bg_color="blue-france",
         )

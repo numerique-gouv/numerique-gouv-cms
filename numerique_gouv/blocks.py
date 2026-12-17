@@ -16,9 +16,10 @@ from sites_conformes.core.blocks import (
     RecentEntriesStructValue,
     VerticalCardBlock,
 )
+from sites_conformes.core.blocks.heros import HeroImageAndTextBlock
 from sites_conformes.core.blocks.layout import TabBlock, TabsBlock
 from sites_conformes.core.blocks.medias import CustomImageBlock
-from sites_conformes.core.constants import HEADING_CHOICES
+from sites_conformes.core.constants import HEADING_CHOICES, LIMITED_RICHTEXTFIELD_FEATURES
 from wagtail import blocks
 from wagtail.admin.telepath import register
 from wagtail.blocks import BlockGroup
@@ -69,10 +70,22 @@ class ThreeCardsBlock(blocks.StructBlock):
         label = "Headline cards"
 
 
+# Card descriptions also accept bulleted lists (displayed with check marks, see numerique_gouv.sass)
+CARD_DESCRIPTION_FEATURES = [*LIMITED_RICHTEXTFIELD_FEATURES, "ul"]
+
+
+class NumeriqueVerticalCardBlock(VerticalCardBlock):
+    description = blocks.RichTextBlock(label=_("Content"), features=CARD_DESCRIPTION_FEATURES, required=False)
+
+
+class NumeriqueHorizontalCardBlock(HorizontalCardBlock):
+    description = blocks.RichTextBlock(label=_("Content"), features=CARD_DESCRIPTION_FEATURES, required=False)
+
+
 class HighlightCards(blocks.StructBlock):
-    main_card = HorizontalCardBlock(required=True, label=_("Main card"), group=_("DSFR components"))
-    secondary_card = VerticalCardBlock(required=True, label=_("Secondary card"), group=_("DSFR components"))
-    tertiary_card = VerticalCardBlock(required=True, label=_("Tertiary card"), group=_("DSFR components"))
+    main_card = NumeriqueHorizontalCardBlock(required=True, label=_("Main card"), group=_("DSFR components"))
+    secondary_card = NumeriqueVerticalCardBlock(required=True, label=_("Secondary card"), group=_("DSFR components"))
+    tertiary_card = NumeriqueVerticalCardBlock(required=True, label=_("Tertiary card"), group=_("DSFR components"))
 
     class Meta:
         template = "numerique_gouv/blocks/highlight_cards.html"
@@ -81,9 +94,9 @@ class HighlightCards(blocks.StructBlock):
 
 
 class VerticalHighlightCards(blocks.StructBlock):
-    main_card = VerticalCardBlock(required=True, label=_("Main card"), group=_("DSFR components"))
-    secondary_card = VerticalCardBlock(required=True, label=_("Secondary card"), group=_("DSFR components"))
-    tertiary_card = VerticalCardBlock(required=True, label=_("Tertiary card"), group=_("DSFR components"))
+    main_card = NumeriqueVerticalCardBlock(required=True, label=_("Main card"), group=_("DSFR components"))
+    secondary_card = NumeriqueVerticalCardBlock(required=True, label=_("Secondary card"), group=_("DSFR components"))
+    tertiary_card = NumeriqueVerticalCardBlock(required=True, label=_("Tertiary card"), group=_("DSFR components"))
 
     class Meta:
         template = "numerique_gouv/blocks/vertical_highlight_cards.html"
@@ -186,6 +199,7 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
         label=_("Number of entries"), required=False, min_value=1, max_value=12, default=3
     )
     page_tag_filter = SnippetChooserBlock("numerique_gouv.PageTag", label=_("Filter by tag"), required=False)
+    hide_description = blocks.BooleanBlock(label=_("Hide the card summaries"), required=False, default=False)
 
     class Meta:
         icon = "placeholder"
@@ -204,6 +218,7 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
                 "show_filters",
                 BlockGroup(children=["see_all_button_text", "is_see_all_link_filtered"], heading=_("Block buttons")),
                 "page_tag_filter",
+                "hide_description",
             ],
         )
 
@@ -212,12 +227,29 @@ class CustomEventsRecentEntriesBlocks(EventsRecentEntriesBlock):
     index_page = blocks.PageChooserBlock(
         label=_("Event calendar"), page_type="numerique_gouv.NumeriqueEventsIndexPage"
     )
+    hide_description = blocks.BooleanBlock(label=_("Hide the card summaries"), required=False, default=False)
 
     class Meta:
         template = "numerique_gouv/blocks/events_recent_entries.html"
         icon = "date"
         label = "Events recent entries"
         value_class = CustomRecentEntriesStructValue
+        # The inherited layout lists the displayed blocks: hide_description is added to it
+        form_layout = BlockGroup(
+            children=[
+                "title",
+                "heading_tag",
+                "index_page",
+                "entries_count",
+                "category_filter",
+                "tag_filter",
+                "author_filter",
+                "source_filter",
+                "show_filters",
+                BlockGroup(children=["see_all_button_text", "is_see_all_link_filtered"], heading=_("Block button")),
+                "hide_description",
+            ],
+        )
 
 
 class LogoBlock(blocks.StructBlock):
@@ -252,7 +284,30 @@ class LogoWallBlock(blocks.StructBlock):
         label = _("Logo wall")
 
 
+class HeroImageTextLogosBlock(HeroImageAndTextBlock):
+    """
+    Header with text, buttons and an image, followed (on the same background) by a separator line
+    and a row with a short text and logos, e.g. the products operated by the organization.
+    """
+
+    logos_text = blocks.RichTextBlock(
+        label=_("Text next to the logos"), features=["bold", "italic", "link"], required=False
+    )
+    logos = blocks.ListBlock(LogoBlock(), label=_("Logos"), min_num=0, default=[])
+
+    class Meta:
+        icon = "minus"
+        template = "numerique_gouv/heros/hero_image_text_logos.html"
+        form_classname = "struct-block cmsfr-hero-image-text-block"
+
+
+NUMERIQUE_HERO_BLOCKS = [
+    ("hero_text_image_logos", HeroImageTextLogosBlock(label=_("Header with an image, text and logos"))),
+]
+
+
 class CustomColumnBlock(ColumnBlock):
+    card = NumeriqueVerticalCardBlock(label=_("Vertical card"), group=_("DSFR components"))
     title = CustomTitleBlock(label=_("Title"), group=_("Numerique components"))
     html = blocks.RawHTMLBlock(
         required=False,
@@ -262,7 +317,7 @@ class CustomColumnBlock(ColumnBlock):
     numeric_direction_card = NumericDirectionCardBlock(
         required=False, label=_("Numeric direction card"), group=_("Numerique components")
     )
-    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
+    horizontal_card = NumeriqueHorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
     item_grid = ItemGridBlock(label=_("Item grid"), group=_("Page structure"))
     # Overrides the stock block, which cannot list NumeriqueBlogEntryPage posts
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
@@ -308,6 +363,7 @@ class StylizedColumn(blocks.StructBlock):
 
 
 class CustomMultiColumnsBlock(MultiColumnsBlock):
+    card = NumeriqueVerticalCardBlock(label=_("Vertical card"), group=_("DSFR components"))
     html = blocks.RawHTMLBlock(
         required=False,
         help_text=_("Warning: Use HTML block with caution. Malicious code can compromise the security of the site."),
@@ -319,7 +375,7 @@ class CustomMultiColumnsBlock(MultiColumnsBlock):
     column = CustomAdjustableColumnBlock(
         required=False, label=_("Custom adjustable column"), group=_("Page structure")
     )
-    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
+    horizontal_card = NumeriqueHorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
     stylized_column = StylizedColumn(label=_("Stylized column"), group=_("Numerique components"))
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
 
@@ -374,6 +430,7 @@ class Slider(blocks.StructBlock):
 
 
 class CustomFullWidthBlock(FullWidthBlock):
+    card = NumeriqueHorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
     html = blocks.RawHTMLBlock(
         required=False,
         help_text=_("Warning: Use HTML block with caution. Malicious code can compromise the security of the site."),
@@ -385,7 +442,7 @@ class CustomFullWidthBlock(FullWidthBlock):
     custom_ajustable_column = CustomAdjustableColumnBlock(
         required=False, label=_("Custom adjustable column"), group=_("Page structure")
     )
-    horizontal_card = HorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
+    horizontal_card = NumeriqueHorizontalCardBlock(label=_("Horizontal card"), group=_("DSFR components"))
     multicolumns = CustomMultiColumnsWithTitleBlock(
         required=False, label=_("Multi columns"), group=_("Page structure")
     )

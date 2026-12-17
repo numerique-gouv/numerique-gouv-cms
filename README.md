@@ -50,7 +50,13 @@ L’app **numerique_gouv** contient ce qui est propre à numerique.gouv.fr :
 
 - Les pages liées depuis les menus et les onglets « Actualités » sont des copies de pages du site par défaut, sous-pages comprises : `actualites`, `agenda`, `espace-presse`, `blog`, `dinum`, `services-numeriques`, `accessibilite`, `mentions-legales`. Quand la page source n’existe pas, une page vide est créée à la place.
 - Les images viennent de `numerique_gouv/management/commands/ariane_images/`. Après avoir modifié un de ces fichiers, `python manage.py create_ariane_home --update-images` remplace les images dont le fichier a changé, et ajoute celles qui manquent. Les pages, le site et les menus ne sont pas modifiés.
-- Les onglets de la section « Actualités » listent les derniers contenus des copies de `actualites`, `agenda` (événements à venir) et `espace-presse`. Sur une page d’accueil déjà créée, `python manage.py create_ariane_home --update-news` copie celles de ces pages qui manquent et remplace la section « Actualités ». Le reste de la page n’est pas modifié.
+- Les onglets de la section « Actualités » listent les derniers contenus des copies de `actualites`, `agenda` (événements à venir) et `espace-presse`, sans leur résumé.
+- La lettre d’information s’affiche au-dessus du pied de page. Son URL d’inscription vient des paramètres du site de Sites Conformes. Son titre, son texte (avec la liste) et l’illustration du téléphone viennent du réglage « Lettre d’information » (`NewsletterSettings`) ; l’illustration n’est affichée que si aucun réseau social n’est renseigné.
+- Sur une page d’accueil déjà créée, `python manage.py create_ariane_home --update-section <section>` remplace une seule section, sans modifier le reste de la page :
+  - `hero` : l’en-tête, avec la ligne de texte et de logos. L’ancienne bande de réassurance du corps de la page est à supprimer à la main ;
+  - `role` : la section « Le rôle de l’Ariane » (cartes avec listes à puces) ;
+  - `news` : la section « Actualités ». Les pages `actualites`, `agenda` et `espace-presse` manquantes sont copiées. `--update-news` reste un alias de `--update-section news` ;
+  - `newsletter` : les réglages de la lettre d’information du site. L’ancienne section « Abonnez-vous » du corps de la page est retirée.
 - Si la page `accueil-ariane` existe déjà, la commande ajoute seulement les entrées manquantes du menu du haut (« Blog du numérique de l’État » et « Nous rejoindre »), sans modifier le reste.
 - Le port vaut par défaut `HOST_PORT`, ou 80 si cette variable n’est pas définie. S’il ne correspond pas au port du serveur, les liens internes deviennent des URL absolues, affichées comme des liens externes.
 - Pour consulter le site en local, ajoutez son nom d’hôte à `ALLOWED_HOSTS`, puis ouvrez `http://ariane.localhost:$HOST_PORT/`.

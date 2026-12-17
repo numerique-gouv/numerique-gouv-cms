@@ -1,0 +1,65 @@
+{% extends "dsfr/follow.html" %}
+{% load i18n wagtailcore_tags wagtailimages_tags %}
+{# Overrides the Sites Conformes template: rich text (with lists), title and illustration from NewsletterSettings #}
+
+{% block follow_newsletter %}
+  {% with config=settings.sites_conformes_core.CmsDsfrConfig newsletter=settings.numerique_gouv.NewsletterSettings %}
+    {% if newsletter.show_newsletter_block %}
+      {% with illustrated=newsletter.show_image %}
+        <div class="fr-col-12{% if config.show_social_block %} fr-col-md-8{% endif %}">
+          <div class="fr-follow__newsletter{% if illustrated %} ng-follow--illustrated{% endif %}">
+            <div class="ng-follow__text">
+              <h2 class="fr-h5">
+                {% if newsletter.title %}
+                  {{ newsletter.title }}
+                {% else %}
+                  {% translate "Subscribe to our newsletter" context "Section title" %}
+                {% endif %}
+              </h2>
+              {% if newsletter.text %}
+                <div class="fr-text--sm">{{ newsletter.text|richtext }}</div>
+              {% else %}
+                <p class="fr-text--sm">{{ config.newsletter_description|safe }}</p>
+              {% endif %}
+              {% if illustrated %}
+                {% include "sites_conformes_core/blocks/_follow_newsletter_button.html" %}
+              {% endif %}
+            </div>
+            {% if illustrated %}
+              <div class="ng-follow__image" aria-hidden="true">{% image newsletter.image width-960 alt="" %}</div>
+            {% else %}
+              {% include "sites_conformes_core/blocks/_follow_newsletter_button.html" %}
+            {% endif %}
+          </div>
+        </div>
+      {% endwith %}
+    {% endif %}
+  {% endwith %}
+{% endblock follow_newsletter %}
+
+{% block follow_social %}
+  {% if settings.sites_conformes_core.CmsDsfrConfig.show_social_block %}
+    <div class="fr-col-12{% if settings.numerique_gouv.NewsletterSettings.show_newsletter_block %} fr-col-md-4{% endif %}">
+      <div class="fr-follow__social">
+        <h2 class="fr-h5">
+          {% blocktranslate trimmed %}
+            Follow us
+            <br />
+            on social media
+          {% endblocktranslate %}
+        </h2>
+        <ul class="fr-btns-group">
+          {% for link in settings.sites_conformes_core.CmsDsfrConfig.social_media_items.all %}
+            <li>
+              <a class="{{ link.icon_class }} fr-btn"
+                 href="{{ link.url }}"
+                 target="_blank"
+                 title="{{ link.title }} - {{ new_window_label }}"
+                 rel="noopener external">{{ link.title }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+{% endblock follow_social %}

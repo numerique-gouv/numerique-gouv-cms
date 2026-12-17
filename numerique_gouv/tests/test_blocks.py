@@ -6,16 +6,20 @@ from urllib.parse import parse_qs, urlsplit
 
 from django.utils import timezone, translation
 from sites_conformes.blog.models import Category, Person
-from sites_conformes.core.models import Tag
+from sites_conformes.core.models import CmsDsfrConfig, SocialMediaItem, Tag
 from wagtail.images import get_image_model
 from wagtail.images.tests.utils import get_test_image_file
+from wagtail.models import Site
 
 from numerique_gouv.blocks import (
     CustomBlogRecentEntriesBlock,
+    CustomColumnBlock,
     CustomEventsRecentEntriesBlocks,
     CustomFullWidthBackgroundBlock,
+    HighlightCards,
 )
 from numerique_gouv.models import (
+    NewsletterSettings,
     NumeriqueBlogEntryPage,
     NumeriqueBlogIndexPage,
     NumeriqueEventPage,
@@ -98,6 +102,21 @@ class CustomBlogRecentEntriesBlockTestCase(NumeriqueTestCase):
         # Below an h3 block title, the cards are h4; without block title, they take the block heading level
         self.assertEqual(html.count('<h4 class="fr-card__title">'), 3)
         self.assertEqual(html.count('<h2 class="fr-card__title">'), 3)
+
+    def test_card_summaries_can_be_hidden(self):
+        body = [
+            {"type": "blog_recent_entries", "value": {"heading_tag": "h2", "blog": self.blog.id}},
+            {
+                "type": "blog_recent_entries",
+                "value": {"heading_tag": "h3", "blog": self.blog.id, "hide_description": True},
+            },
+        ]
+        page = self.add_page(self.home, NumeriquePage, title="Résumés", slug="resumes", body=json.dumps(body))
+        html = self.client.get(page.url).content.decode()
+
+        # Only the cards of the first block have a summary
+        self.assertEqual(html.count('class="fr-card__desc"'), 3)
+        self.assertEqual(html.count('<h3 class="fr-card__title">'), 3)
 
     def test_current_filters_include_page_tag(self):
         value = self.get_value(page_tag_filter=self.tag_ia.id)
@@ -318,3 +337,122 @@ class CustomFullWidthBackgroundBlockTestCase(NumeriqueTestCase):
     def test_columns_separated_by_another_block_are_in_separate_rows(self):
         html = self.render([self.column("6", "A"), text_block("Between"), self.column("6", "B")])
         self.assertEqual(html.count("fr-grid-row fr-grid-row--gutters"), 2)
+
+
+class HeroAndCardsTestCase(NumeriqueTestCase):
+    def setUp(self):
+        super().setUp()
+        image_model = get_image_model()
+        self.image = image_model.objects.create(title="Image", file=get_test_image_file(filename="image.png"))
+        self.logo = image_model.objects.create(title="Logo", file=get_test_image_file(filename="logo.png"))
+
+    def hero(self, **values):
+        return {
+            "type": "hero_text_image_logos",
+            "value": {
+                "text_content": {"hero_title": "Titre de l’en-tête", "hero_subtitle": "<p>Sous-titre</p>"},
+                "buttons": [],
+                "image": {"image": self.image.id, "decorative": True, "alt_text": ""},
+                **values,
+            },
+        }
+
+    def get_html(self, **fields):
+        # Not "en-tete": a slug starting with "en-" is taken for a language prefix
+        page = self.add_page(self.home, NumeriquePage, title="En-tête", slug="entete", **fields)
+        return self.client.get(page.url).content.decode()
+
+    def test_hero_displays_the_text_and_logos_below_a_separator(self):
+        logos = [{"image": {"image": self.logo.id, "decorative": False, "alt_text": "Produit"}, "link": ""}]
+        html = self.get_html(hero=json.dumps([self.hero(logos_text="<p>Utilisés par tous</p>", logos=logos)]))
+
+        self.assertIn("Titre de l’en-tête", html)
+        self.assertIn('class="ng-hero-logos"', html)
+        self.assertIn("Utilisés par tous", html)
+        self.assertRegex(html, r'<ul class="ng-hero-logos__list">\s*<li>\s*<img alt="Produit"')
+
+    def test_hero_without_logos_has_no_separator(self):
+        html = self.get_html(hero=json.dumps([self.hero()]))
+
+        self.assertIn("Titre de l’en-tête", html)
+        self.assertNotIn("ng-hero-logos", html)
+
+    def test_card_description_keeps_its_bulleted_list(self):
+        card = {"title": "Piloter", "description": "<p>Fixer la stratégie</p><ul><li>Doctrine cloud</li></ul>"}
+        grid = {"column_width": "4", "items": [{"type": "card", "value": card}]}
+        html = self.get_html(body=json.dumps([{"type": "item_grid", "value": grid}]))
+
+        self.assertIn('<p class="fr-card__desc">Fixer la stratégie</p><ul><li>Doctrine cloud</li></ul>', html)
+
+    def test_card_description_accepts_lists_in_the_admin(self):
+        for block in [CustomColumnBlock().child_blocks["card"], HighlightCards().child_blocks["main_card"]]:
+            with self.subTest(block=block.__class__.__name__):
+                self.assertIn("ul", block.child_blocks["description"].features)
+
+
+class NewsletterSettingsTestCase(NumeriqueTestCase):
+    def setUp(self):
+        super().setUp()
+        self.site = Site.objects.get(is_default_site=True)
+        self.config = CmsDsfrConfig.for_site(self.site)
+        self.config.newsletter_url = "https://example.com/inscription"
+        self.config.newsletter_description = "Description en texte brut"
+        self.config.save()
+        self.newsletter = NewsletterSettings.for_site(self.site)
+        self.image = get_image_model().objects.create(title="Téléphone", file=get_test_image_file(filename="tel.png"))
+        # The "home" page of the tests is a bare Wagtail page, without the site layout
+        self.page = self.add_page(self.home, NumeriquePage, title="Page", slug="page")
+
+    def get_follow_html(self):
+        html = self.client.get(self.page.url).content.decode()
+        match = re.search(r'<aside id="cmsfr-block-follow".*?</aside>', html, re.DOTALL)
+        return match.group(0) if match else ""
+
+    def test_falls_back_on_the_sites_conformes_description(self):
+        html = self.get_follow_html()
+
+        self.assertIn('<p class="fr-text--sm">Description en texte brut</p>', html)
+        self.assertNotIn("ng-follow__image", html)
+
+    def test_rich_text_with_a_list_title_and_illustration(self):
+        self.newsletter.title = "Abonnez-vous à la lettre"
+        self.newsletter.text = "<p>Chaque mois :</p><ul><li>Les nouveautés</li></ul>"
+        self.newsletter.image = self.image
+        self.newsletter.save()
+
+        html = self.get_follow_html()
+
+        self.assertIn("Abonnez-vous à la lettre", html)
+        self.assertIn("<ul><li>Les nouveautés</li></ul>", html)
+        self.assertNotIn("Description en texte brut", html)
+        self.assertIn("ng-follow--illustrated", html)
+        self.assertRegex(html, r'<div class="ng-follow__image" aria-hidden="true">\s*<img alt=""')
+        self.assertIn("https://example.com/inscription", html)
+
+    def test_illustration_is_hidden_with_social_media_links(self):
+        self.newsletter.image = self.image
+        self.newsletter.save()
+        SocialMediaItem.objects.create(
+            site_config=self.config, title="LinkedIn", url="https://www.linkedin.com/", icon_class="fr-btn--linkedin"
+        )
+
+        html = self.get_follow_html()
+
+        self.assertNotIn("ng-follow__image", html)
+        self.assertIn("LinkedIn", html)
+
+    def test_rich_text_alone_shows_the_block(self):
+        self.config.newsletter_description = ""
+        self.config.save()
+        self.newsletter.text = "<p>Texte riche</p>"
+        self.newsletter.save()
+
+        self.assertIn("Texte riche", self.get_follow_html())
+
+    def test_no_block_without_url(self):
+        self.config.newsletter_url = ""
+        self.config.save()
+        self.newsletter.text = "<p>Texte riche</p>"
+        self.newsletter.save()
+
+        self.assertEqual(self.get_follow_html(), "")
