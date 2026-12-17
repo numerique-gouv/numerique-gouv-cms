@@ -208,6 +208,18 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
         )
 
 
+class CustomEventsRecentEntriesBlocks(EventsRecentEntriesBlock):
+    index_page = blocks.PageChooserBlock(
+        label=_("Event calendar"), page_type="numerique_gouv.NumeriqueEventsIndexPage"
+    )
+
+    class Meta:
+        template = "numerique_gouv/blocks/events_recent_entries.html"
+        icon = "date"
+        label = "Events recent entries"
+        value_class = CustomRecentEntriesStructValue
+
+
 class LogoBlock(blocks.StructBlock):
     # The alt text is usually the name of the organization
     image = CustomImageBlock(label=_("Image"))
@@ -254,6 +266,10 @@ class CustomColumnBlock(ColumnBlock):
     item_grid = ItemGridBlock(label=_("Item grid"), group=_("Page structure"))
     # Overrides the stock block, which cannot list NumeriqueBlogEntryPage posts
     blog_recent_entries = CustomBlogRecentEntriesBlock(label=_("Blog recent entries"), group=_("Website structure"))
+    # Overrides the stock block, so that events are displayed with the same cards as the blog posts
+    events_recent_entries = CustomEventsRecentEntriesBlocks(
+        label=_("Event calendar recent entries"), group=_("Website structure")
+    )
     logo_wall = LogoWallBlock(label=_("Logo wall"), group=_("Numerique components"))
 
 
@@ -401,18 +417,6 @@ class CustomFullWidthBackgroundBlock(FullWidthBackgroundBlock):
                 segments.append({kind: [child]})
         context["segments"] = segments
         return context
-
-
-class CustomEventsRecentEntriesBlocks(EventsRecentEntriesBlock):
-    index_page = blocks.PageChooserBlock(
-        label=_("Event calendar"), page_type="numerique_gouv.NumeriqueEventsIndexPage"
-    )
-
-    class Meta:
-        template = "numerique_gouv/blocks/events_recent_entries.html"
-        icon = "date"
-        label = "Events recent entries"
-        value_class = CustomRecentEntriesStructValue
 
 
 STREAMFIELD_NUMERIQUE_BLOCKS = [

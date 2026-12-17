@@ -12,7 +12,7 @@ from wagtail.images import get_image_model
 from wagtail.models import Page, Site
 from wagtail.utils.file import hash_filelike
 
-from numerique_gouv.models import NumeriqueBlogIndexPage, NumeriquePage
+from numerique_gouv.models import NumeriqueBlogIndexPage, NumeriqueEventsIndexPage, NumeriquePage
 
 IMAGES_DIR = Path(__file__).resolve().parent / "ariane_images"
 ROOT_SLUG = "accueil-ariane"
@@ -31,6 +31,13 @@ MENU_PAGES = [
     ("legal", "Mentions légales", "mentions-legales", "mentions-legales"),
     ("privacy", "Données personnelles", "donnees-personnelles", None),
     ("cookies", "Gestion des cookies", "gestion-des-cookies", None),
+]
+
+# Pages listed in the tabs of the news section: (key, title, slug, slug of the page to copy, page class)
+NEWS_PAGES = [
+    ("news", "Actualités", "actualites", "actualites", NumeriqueBlogIndexPage),
+    ("events", "Agenda", "agenda", "agenda", NumeriqueEventsIndexPage),
+    ("press", "Espace presse", "espace-presse", "espace-presse", NumeriqueBlogIndexPage),
 ]
 
 # Themes: (title, slug, description, available)
@@ -181,6 +188,7 @@ class Command(BaseCommand):
     of the pages of the default site (when they exist) or empty pages, so that the default site is left untouched.
     If the root page already exists, only the missing entries of the top menu are added.
     With --update-images, only the images are imported again (see import_images), nothing else is changed.
+    With --update-news, only the news section of the existing home page is updated (see update_news).
     """
 
     def add_arguments(self, parser):
@@ -197,6 +205,12 @@ class Command(BaseCommand):
             action="store_true",
             help="Only import the images again, replacing those whose file changed, without touching the pages",
         )
+        parser.add_argument(
+            "--update-news",
+            action="store_true",
+            help="Only update the news section of the existing home page: copies the missing news, events "
+            "and press pages, and replaces the tabs of the section",
+        )
 
     def handle(self, *args, **options):
         if options["update_images"]:
@@ -206,6 +220,11 @@ class Command(BaseCommand):
         root_node = Page.get_first_root_node()
         # The pages to copy come from the default site, looked up before the new site is created
         self.source_root = get_default_site().root_page
+
+        if options["update_news"]:
+            with transaction.atomic():
+                self.update_news(root_node)
+            return
 
         existing_root = root_node.get_children().filter(slug=ROOT_SLUG).first()
         if existing_root:
@@ -266,9 +285,10 @@ class Command(BaseCommand):
             key: self.copy_or_create(self.root, title, slug, source_slug)
             for key, title, slug, source_slug in MENU_PAGES
         }
-        self.pages["news"] = self.copy_or_create(
-            self.root, "Actualités", "actualites", "actualites", page_class=NumeriqueBlogIndexPage
-        )
+        self.pages |= {
+            key: self.copy_or_create(self.root, title, slug, source_slug, page_class=page_class)
+            for key, title, slug, source_slug, page_class in NEWS_PAGES
+        }
         self.theme_pages = [
             self.copy_or_create(self.pages["themes"], title, slug, None) for title, slug, _description, _ in THEMES
         ]
@@ -402,6 +422,42 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Menus created"))
 
     # Home page
+
+    def update_news(self, root_node: Page):
+        """
+        Updates the news section of an existing home page: the news, events and press pages are copied
+        under the root page if missing, and the section with the tabs is replaced. The rest of the page is kept.
+        """
+        root = root_node.get_children().filter(slug=ROOT_SLUG).first()
+        if not root:
+            self.stdout.write(self.style.WARNING(f"No {ROOT_SLUG} page: news section not updated"))
+            return
+
+        self.root = root.specific
+        children = self.root.get_children()
+        self.pages = {}
+        for key, title, slug, source_slug, page_class in NEWS_PAGES:
+            page = children.filter(slug=slug).first()
+            self.pages[key] = page or self.copy_or_create(self.root, title, slug, source_slug, page_class=page_class)
+
+        body = list(self.root.body.raw_data)
+        index = next(
+            (
+                i
+                for i, block in enumerate(body)
+                if block["type"] == "fullwidthbackground"
+                and any(child["type"] == "tabs" for child in block["value"].get("content", []))
+            ),
+            None,
+        )
+        if index is None:
+            self.stdout.write(self.style.WARNING(f"No news section in the {ROOT_SLUG} page: nothing to update"))
+            return
+
+        body[index] = self.news_section()
+        self.root.body = body
+        self.root.save_revision().publish()
+        self.stdout.write(self.style.SUCCESS(f"News section of the {ROOT_SLUG} page updated"))
 
     def fill_home_page(self):
         self.root.hero = [self.hero()]
@@ -547,50 +603,23 @@ class Command(BaseCommand):
             bg_color="grey",
         )
 
-    def placeholder_cards(self, badge: str, title: str, detail: str) -> dict:
-        cards = [
-            {
-                "type": "card",
-                "value": {
-                    "title": title,
-                    "heading_tag": "h3",
-                    "description": "",
-                    "image_ratio": "",
-                    "top_detail_badges_tags": badges(badge),
-                    "bottom_detail_text": detail,
-                },
-            }
-            for _ in range(3)
-        ]
-        return item_grid(cards, column_width="4", block_type="item_grid")
+    def recent_entries(self, block_type: str, page_field: str, page: Page) -> dict:
+        return {
+            "type": block_type,
+            "value": {
+                "title": "",
+                "heading_tag": "h3",
+                page_field: page.id,
+                "entries_count": 3,
+                "show_filters": False,
+            },
+        }
 
     def news_section(self) -> dict:
         tabs = [
-            (
-                "Actualités",
-                {
-                    "type": "blog_recent_entries",
-                    "value": {
-                        "title": "",
-                        "heading_tag": "h3",
-                        "blog": self.pages["news"].id,
-                        "entries_count": 3,
-                        "show_filters": False,
-                    },
-                },
-            ),
-            (
-                "Événements",
-                self.placeholder_cards(
-                    "Événement", "Titre de l’événement sur deux lignes au plus", "JJ/MM/AAAA · Lieu"
-                ),
-            ),
-            (
-                "Presse",
-                self.placeholder_cards(
-                    "Communiqué", "Titre du communiqué de presse sur deux lignes au plus", "JJ/MM/AAAA"
-                ),
-            ),
+            ("Actualités", self.recent_entries("blog_recent_entries", "blog", self.pages["news"])),
+            ("Événements", self.recent_entries("events_recent_entries", "index_page", self.pages["events"])),
+            ("Presse", self.recent_entries("blog_recent_entries", "blog", self.pages["press"])),
         ]
         return section(
             [

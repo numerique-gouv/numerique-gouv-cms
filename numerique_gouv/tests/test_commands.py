@@ -1,9 +1,11 @@
 import xml.etree.ElementTree as ET
+from datetime import timedelta
 from io import StringIO
 
 from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.test import override_settings
+from django.utils import timezone
 from sites_conformes.core.constants import EXAMPLE_IMAGE_ERROR_PATH, EXAMPLE_IMAGE_ERROR_TITLE
 from sites_conformes.core.management.commands.create_demo_pages import Command as CreateDemoPagesCommand
 from sites_conformes.core.models import CmsDsfrConfig
@@ -19,6 +21,8 @@ from numerique_gouv.models import (
     HubPages,
     NumeriqueBlogEntryPage,
     NumeriqueBlogIndexPage,
+    NumeriqueEventPage,
+    NumeriqueEventsIndexPage,
     NumeriquePage,
     OffersEntryPage,
     PageTag,
@@ -108,9 +112,21 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         self.news = self.add_page(self.home, NumeriqueBlogIndexPage, "actualites", "Actualités")
         self.add_page(self.news, NumeriqueBlogEntryPage, "article-1", "Article 1")
         self.add_page(self.news, NumeriqueBlogEntryPage, "article-2", "Article 2")
+        self.agenda = self.add_page(self.home, NumeriqueEventsIndexPage, "agenda", "Agenda")
+        next_week = timezone.now() + timedelta(days=7)
+        self.add_page(
+            self.agenda,
+            NumeriqueEventPage,
+            "evenement-1",
+            "Événement à venir",
+            event_date_start=next_week,
+            event_date_end=next_week,
+        )
+        self.press = self.add_page(self.home, NumeriqueBlogIndexPage, "espace-presse", "Espace presse")
+        self.add_page(self.press, NumeriqueBlogEntryPage, "communique-1", "Communiqué de presse")
 
-    def add_page(self, parent, page_class, slug, title):
-        page = parent.add_child(instance=page_class(slug=slug, title=title))
+    def add_page(self, parent, page_class, slug, title, **fields):
+        page = parent.add_child(instance=page_class(slug=slug, title=title, **fields))
         page.save_revision().publish()
         return page
 
@@ -208,6 +224,10 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         root = self.get_root()
         news = NumeriqueBlogIndexPage.objects.child_of(root).get(slug="actualites")
         self.assertEqual(news.get_children().live().count(), 2)
+        agenda = NumeriqueEventsIndexPage.objects.child_of(root).get(slug="agenda")
+        self.assertEqual(agenda.get_children().live().count(), 1)
+        press = NumeriqueBlogIndexPage.objects.child_of(root).get(slug="espace-presse")
+        self.assertEqual(press.get_children().live().count(), 1)
         services = ProductsIndexPage.objects.child_of(root).get(slug="services")
         self.assertEqual(services.get_children().count(), 1)
         legal = NumeriquePage.objects.child_of(root).get(slug="mentions-legales")
@@ -221,6 +241,72 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         self.assertTrue(NumeriquePage.objects.child_of(root).filter(slug="industrie").exists())
         themes = root.get_children().get(slug="thematiques")
         self.assertEqual(themes.get_children().count(), 7)
+
+    @override_settings(ALLOWED_HOSTS=["ariane.localhost"])
+    def get_home_html(self):
+        return self.client.get("/", HTTP_HOST="ariane.localhost").content.decode()
+
+    def test_news_tabs_list_the_copied_pages(self):
+        self.call_command()
+
+        root = self.get_root()
+        tabs = root.body[2].value["content"][1].value
+        self.assertEqual(
+            [(tab.value["title"], tab.value["content"][0].block_type) for tab in tabs],
+            [
+                ("Actualités", "blog_recent_entries"),
+                ("Événements", "events_recent_entries"),
+                ("Presse", "blog_recent_entries"),
+            ],
+        )
+        self.assertEqual(tabs[1].value["content"][0].value["index_page"].get_parent().id, root.id)
+        self.assertEqual(tabs[2].value["content"][0].value["blog"].get_parent().id, root.id)
+
+        html = self.get_home_html()
+        for title in ["Article 1", "Événement à venir", "Communiqué de presse"]:
+            self.assertIn(title, html)
+        self.assertNotIn("JJ/MM/AAAA", html)
+
+    def test_update_news_replaces_the_news_section_of_an_existing_home(self):
+        self.call_command()
+        root = self.get_root()
+        # A home page created before the events and press tabs were wired to real pages
+        for slug in ["agenda", "espace-presse"]:
+            root.get_children().get(slug=slug).delete()
+        body = list(root.body.raw_data)
+        old_tabs = body[2]["value"]["content"][1]["value"]
+        body[2]["value"]["content"][1]["value"] = old_tabs[:1]
+        root.body = body
+        root.save_revision().publish()
+        block_types = [block["type"] for block in root.body.raw_data]
+        hero = list(root.hero.raw_data)
+
+        call_command("create_ariane_home", update_news=True, stdout=StringIO())
+
+        root = self.get_root()
+        self.assertEqual([block["type"] for block in root.body.raw_data], block_types)
+        self.assertEqual(list(root.hero.raw_data), hero)
+        self.assertEqual(len(root.body[2].value["content"][1].value), 3)
+        self.assertTrue(NumeriqueEventsIndexPage.objects.child_of(root).filter(slug="agenda").exists())
+        self.assertTrue(NumeriqueBlogIndexPage.objects.child_of(root).filter(slug="espace-presse").exists())
+        root.body.stream_block.clean(root.body)
+        html = self.get_home_html()
+        self.assertIn("Événement à venir", html)
+        self.assertIn("Communiqué de presse", html)
+
+        # Run again: the pages are not copied twice
+        page_count = Page.objects.count()
+        call_command("create_ariane_home", update_news=True, stdout=StringIO())
+        self.assertEqual(Page.objects.count(), page_count)
+
+    def test_update_news_without_home_page(self):
+        stdout = StringIO()
+        page_count = Page.objects.count()
+
+        call_command("create_ariane_home", update_news=True, stdout=stdout)
+
+        self.assertIn("No accueil-ariane page", stdout.getvalue())
+        self.assertEqual(Page.objects.count(), page_count)
 
     def test_menus_belong_to_the_new_site_only(self):
         self.call_command()
