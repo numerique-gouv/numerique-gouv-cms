@@ -183,10 +183,10 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         )
 
         # "Questions fréquentes": the direct accesses are a list of tags
-        quick_access = root.body[8].value["content"][2]
+        quick_access = root.body[6].value["content"][2]
         self.assertEqual(quick_access.block_type, "tags_list")
         self.assertEqual(len(quick_access.value), 4)
-        self.assertEqual(root.body[8].value["content"][3].block_type, "accordions")
+        self.assertEqual(root.body[6].value["content"][3].block_type, "accordions")
         # Nested in a section, the tags are rendered (see templates/sites_conformes_core/blocks/tags_list.html)
         html = quick_access.render()
         self.assertIn("Se connecter à Résana", html)
@@ -194,19 +194,21 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
 
         self.assertEqual(
             [block.block_type for block in root.body],
-            ["fullwidthbackground"] * 4 + ["vertical_highlight_cards"] + ["fullwidthbackground"] * 4,
+            ["fullwidthbackground"] * 7,
         )
 
         # "Des services prêts à l'emploi": a large card and two stacked ones, then the other services
-        highlight = root.body[4].value
+        services = root.body[3].value["content"]
+        self.assertEqual(services[1].block_type, "vertical_highlight_cards")
+        highlight = services[1].value
         self.assertEqual(
             [highlight[key]["title"] for key in ["main_card", "secondary_card", "tertiary_card"]],
             ["La Suite", "L’Assistant", "FranceConnect"],
         )
-        self.assertEqual(len(root.body[5].value["content"][0].value["items"]), 2)
+        self.assertEqual(len(services[2].value["items"]), 2)
 
         # "Nos partenaires": the logos share a common height in a logo wall
-        logo_wall = root.body[6].value["content"][1]
+        logo_wall = root.body[4].value["content"][1]
         self.assertEqual(logo_wall.block_type, "logo_wall")
         self.assertEqual(logo_wall.value["logos"][0]["image"].title, "Ariane – partner-inria")
         self.assertEqual(logo_wall.value["logos"][0]["image"].contextual_alt_text, "Inria")

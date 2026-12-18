@@ -456,6 +456,9 @@ class CustomFullWidthBlock(FullWidthBlock):
     slider = Slider(label=_("Slider"), group=_("Numerique components"))
     logo_wall = LogoWallBlock(label=_("Logo wall"), group=_("Numerique components"))
     tabs = CustomTabsBlock(label=_("Tabs"), group=_("DSFR components"))
+    vertical_highlight_cards = VerticalHighlightCards(
+        label=_("Vertical Highlight cards"), group=_("Numerique components")
+    )
 
 
 class CustomFullWidthBackgroundBlock(FullWidthBackgroundBlock):

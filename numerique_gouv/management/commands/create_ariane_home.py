@@ -621,7 +621,7 @@ class Command(BaseCommand):
             self.role_section(),
             self.news_section(),
             self.themes_section(),
-            *self.services_section(),
+            self.services_section(),
             self.partners_section(),
             self.digital_state_section(),
             self.faq_section(),
@@ -767,10 +767,10 @@ class Command(BaseCommand):
             bg_color="grey",
         )
 
-    def services_section(self) -> list:
+    def services_section(self) -> dict:
         """
-        Three blocks: the header, the first three services as one large card and two stacked ones
-        ("vertical highlight cards", only available as a top-level block), then the other services.
+        The header, the first three services as one large card and two stacked ones
+        ("vertical highlight cards"), then the other services.
         """
         cards = [
             {
@@ -818,17 +818,20 @@ class Command(BaseCommand):
             vertical_align="middle",
         )
         main_card, secondary_card, tertiary_card, *other_cards = cards
-        return [
-            section([header], bottom_margin=0),
-            {
-                "type": "vertical_highlight_cards",
-                "value": {"main_card": main_card, "secondary_card": secondary_card, "tertiary_card": tertiary_card},
-            },
-            section(
-                [item_grid([{"type": "card", "value": card} for card in other_cards], column_width="6")],
-                top_margin=0,
-            ),
-        ]
+        return section(
+            [
+                header,
+                {
+                    "type": "vertical_highlight_cards",
+                    "value": {
+                        "main_card": main_card,
+                        "secondary_card": secondary_card,
+                        "tertiary_card": tertiary_card,
+                    },
+                },
+                item_grid([{"type": "card", "value": card} for card in other_cards], column_width="6"),
+            ]
+        )
 
     def partners_section(self) -> dict:
         # Logos of various proportions, displayed with a common height

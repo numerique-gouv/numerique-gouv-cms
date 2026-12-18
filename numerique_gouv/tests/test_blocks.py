@@ -363,6 +363,18 @@ class CustomFullWidthBackgroundBlockTestCase(NumeriqueTestCase):
         html = self.render([self.column("6", "A"), text_block("Between"), self.column("6", "B")])
         self.assertEqual(html.count("fr-grid-row fr-grid-row--gutters"), 2)
 
+    def test_vertical_highlight_cards(self):
+        def card(title):
+            return {"title": title, "heading_tag": "h3", "description": f"<p>{title} description</p>"}
+
+        cards = {"main_card": card("Main"), "secondary_card": card("Secondary"), "tertiary_card": card("Tertiary")}
+        html = self.render([{"type": "vertical_highlight_cards", "value": cards}])
+        # No raw StructBlock rendering
+        self.assertNotIn("<dt>", html)
+        self.assertIn("fr-col-md-8", html)
+        self.assertLess(html.index("Main"), html.index("Secondary"))
+        self.assertLess(html.index("Secondary"), html.index("Tertiary"))
+
 
 class HeroAndCardsTestCase(NumeriqueTestCase):
     def setUp(self):
