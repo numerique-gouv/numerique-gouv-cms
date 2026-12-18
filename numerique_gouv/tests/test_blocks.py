@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.utils import timezone, translation
 from sites_conformes.blog.models import Category, Person
 from sites_conformes.core.models import CmsDsfrConfig, SocialMediaItem, Tag
+from sites_conformes.events.models import EventEntryPage, EventsIndexPage
 from wagtail.images import get_image_model
 from wagtail.images.tests.utils import get_test_image_file
 from wagtail.models import Site
@@ -228,6 +229,30 @@ class CustomEventsRecentEntriesBlockTestCase(NumeriqueTestCase):
 
         value = self.get_value(entries_count=3, category_filter=category.id)
         self.assertEqual([e.id for e in value.posts()], [self.events[0].id])
+
+    def test_no_events_when_the_calendar_is_missing(self):
+        value = self.block.to_python({"index_page": None, "entries_count": 3})
+        self.assertEqual(list(value.posts()), [])
+
+    def test_stock_calendar_in_a_column_lists_its_events(self):
+        # Blocks nested in columns used to point to stock calendars (the stock ColumnBlock chooser)
+        stock_index = self.add_page(self.home, EventsIndexPage, title="Agenda", slug="agenda-stock")
+        start = timezone.now() + timedelta(days=3)
+        event = self.add_page(
+            stock_index,
+            EventEntryPage,
+            title="Événement stock",
+            slug="evenement-stock",
+            event_date_start=start,
+            event_date_end=start,
+        )
+        column = CustomColumnBlock().to_python(
+            [{"type": "events_recent_entries", "value": {"index_page": stock_index.id, "entries_count": 3}}]
+        )
+
+        value = column[0].value
+        self.assertEqual(value["index_page"].id, stock_index.id)
+        self.assertEqual([e.id for e in value.posts()], [event.id])
 
 
 class NumeriqueBlocksRenderingTestCase(NumeriqueTestCase):

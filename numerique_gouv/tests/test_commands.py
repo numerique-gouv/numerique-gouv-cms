@@ -3,7 +3,7 @@ from datetime import timedelta
 from io import StringIO
 
 from django.core.files.base import ContentFile
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import override_settings
 from django.utils import timezone
 from sites_conformes.core.constants import EXAMPLE_IMAGE_ERROR_PATH, EXAMPLE_IMAGE_ERROR_TITLE
@@ -12,7 +12,7 @@ from sites_conformes.core.models import CmsDsfrConfig
 from sites_conformes.core.utils import get_default_site
 from sites_conformes.menus.models import FooterBottomMenu, MainMenu, TopMenu
 from wagtail.images import get_image_model
-from wagtail.models import Page, Site
+from wagtail.models import Page, PageViewRestriction, Site
 from wagtail.test.utils import WagtailPageTestCase
 from wagtail.utils.file import hash_filelike
 
@@ -358,6 +358,8 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         root.hero.stream_block.clean(root.hero)
         html = self.get_home_html()
         self.assertIn("ng-hero-logos", html)
+        # Not wrapped in a container: the background takes the full width
+        self.assertNotIn("cmsfr-block-hero_text_image_logos", html)
 
     def test_update_role_replaces_the_role_section_only(self):
         root = self.make_previous_version()
@@ -391,6 +393,93 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         self.assertIn("Abonnez-vous à la lettre de l’Ariane", html)
         self.assertIn("<li>Les produits lancés ou mis à jour</li>", html)
         self.assertIn("ng-follow--illustrated", html)
+
+    def test_update_section_stops_when_several_sections_have_the_heading(self):
+        root = self.make_previous_version()
+        body = list(root.body.raw_data)
+        root.body = [*body, body[0]]
+        root.save_revision().publish()
+        body = list(root.body.raw_data)
+
+        with self.assertRaises(CommandError):
+            call_command("create_ariane_home", update_section="role", stdout=StringIO())
+
+        self.assertEqual(list(self.get_root().body.raw_data), body)
+
+    def test_update_section_matches_the_exact_heading(self):
+        root = self.make_previous_version()
+        # A section whose heading only contains the title is not replaced
+        other = {
+            "type": "fullwidthbackground",
+            "value": {"content": [{"type": "text", "value": "<h2>Le rôle de l’Ariane en Europe</h2>"}]},
+        }
+        root.body = [other, *root.body.raw_data]
+        root.save_revision().publish()
+
+        call_command("create_ariane_home", update_section="role", stdout=StringIO())
+
+        root = self.get_root()
+        self.assertEqual(root.body.raw_data[0]["value"]["content"][0]["value"], other["value"]["content"][0]["value"])
+        self.assertEqual(root.body[1].value["content"][1].block_type, "custom_item_grid")
+
+    def test_update_newsletter_without_site_changes_nothing(self):
+        root = self.make_previous_version()
+        Site.objects.filter(root_page=root).delete()
+        revision_id = root.latest_revision_id
+        stdout = StringIO()
+
+        call_command("create_ariane_home", update_section="newsletter", stdout=stdout)
+
+        self.assertIn("No site is rooted", stdout.getvalue())
+        self.assertNotIn("section of the", stdout.getvalue())
+        root = self.get_root()
+        self.assertEqual(root.latest_revision_id, revision_id)
+        self.assertIn("Abonnez-vous", str(root.body.raw_data))
+
+    def test_update_section_keeps_a_pending_draft(self):
+        root = self.make_previous_version()
+        root.title = "Brouillon"
+        draft = root.save_revision()
+        stdout = StringIO()
+
+        call_command("create_ariane_home", update_section="role", stdout=stdout)
+
+        self.assertIn("unpublished changes", stdout.getvalue())
+        root = self.get_root()
+        self.assertEqual(root.latest_revision_id, draft.id)
+        self.assertTrue(root.has_unpublished_changes)
+
+    def test_news_source_of_another_type_is_not_copied(self):
+        self.agenda.delete()
+        self.add_page(self.home, NumeriquePage, "agenda", "Agenda")
+
+        self.call_command()
+
+        self.assertTrue(NumeriqueEventsIndexPage.objects.child_of(self.get_root()).filter(slug="agenda").exists())
+
+    def test_update_news_stops_on_an_incompatible_page(self):
+        self.call_command()
+        root = self.get_root()
+        root.get_children().get(slug="agenda").delete()
+        self.add_page(root, NumeriquePage, "agenda", "Agenda")
+        body = list(root.body.raw_data)
+
+        with self.assertRaisesMessage(CommandError, "not a NumeriqueEventsIndexPage"):
+            call_command("create_ariane_home", update_section="news", stdout=StringIO())
+
+        self.assertEqual(list(self.get_root().body.raw_data), body)
+
+    def test_restricted_source_pages_are_not_copied(self):
+        # The restriction is inherited from an ancestor outside the copied branch
+        PageViewRestriction.objects.create(page=self.home, restriction_type=PageViewRestriction.LOGIN)
+
+        self.call_command()
+
+        legal = NumeriquePage.objects.child_of(self.get_root()).get(slug="mentions-legales")
+        self.assertEqual(legal.get_children().count(), 0)
+        self.assertFalse(legal.get_view_restrictions().exists())
+        news = NumeriqueBlogIndexPage.objects.child_of(self.get_root()).get(slug="actualites")
+        self.assertEqual(news.get_children().count(), 0)
 
     def test_menus_belong_to_the_new_site_only(self):
         self.call_command()

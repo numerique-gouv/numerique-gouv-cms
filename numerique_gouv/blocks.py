@@ -152,6 +152,9 @@ class CustomRecentEntriesStructValue(RecentEntriesStructValue):
 
         if is_blog:
             index_page = self.get("blog")
+            if not index_page:
+                # The chosen calendar or blog no longer exists (or is not of the expected type)
+                return []
             # NumeriqueBlogIndexPage.posts is not ordered: show the latest posts first
             posts = index_page.posts.order_by("-date")
         else:
@@ -224,9 +227,9 @@ class CustomBlogRecentEntriesBlock(BlogRecentEntriesBlock):
 
 
 class CustomEventsRecentEntriesBlocks(EventsRecentEntriesBlock):
-    index_page = blocks.PageChooserBlock(
-        label=_("Event calendar"), page_type="numerique_gouv.NumeriqueEventsIndexPage"
-    )
+    # The stock calendar type, which also accepts NumeriqueEventsIndexPage (a subclass):
+    # blocks nested in columns used to point to stock calendars
+    index_page = blocks.PageChooserBlock(label=_("Event calendar"), page_type="sites_conformes_events.EventsIndexPage")
     hide_description = blocks.BooleanBlock(label=_("Hide the card summaries"), required=False, default=False)
 
     class Meta:

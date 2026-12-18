@@ -1,0 +1,11 @@
+{% load wagtailcore_tags %}
+{% comment %}
+  Same as sites_conformes_core/blocks/heading.html, except that the numerique.gouv header (a single block,
+  see NumeriqueBasePage.hero) is rendered without a container, as the stock headers are
+  (blocks_stream.html only knows the stock block types), so that its background takes the full width
+{% endcomment %}
+{% if page.hero.0.block_type == "hero_text_image_logos" %}
+  {% include_block page.hero.0 %}
+{% else %}
+  {% include "sites_conformes_core/blocks/blocks_stream.html" with stream=page.hero %}
+{% endif %}

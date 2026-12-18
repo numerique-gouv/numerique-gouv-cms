@@ -1,9 +1,10 @@
 import os
+import re
 from pathlib import Path
 
 import willow
 from django.core.files.images import ImageFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from sites_conformes.core.models import CmsDsfrConfig
 from sites_conformes.core.utils import get_default_site
@@ -269,13 +270,33 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Page {slug} created with id {page.id}"))
         return page
 
-    def copy_or_create(self, parent: Page, title: str, slug: str, source_slug: str | None, page_class=NumeriquePage):
+    def copy_or_create(
+        self,
+        parent: Page,
+        title: str,
+        slug: str,
+        source_slug: str | None,
+        page_class=NumeriquePage,
+        required_class=None,
+    ):
         """
         Copies the page of the default site whose slug is `source_slug` (with its subpages) under `parent`,
         or creates an empty page if there is none.
+        With `required_class`, a source page of another type is not copied (e.g. the page chosen in a tab
+        must be a blog or an event calendar).
         """
         if source_slug:
             source = Page.objects.descendant_of(self.source_root).filter(slug=source_slug).first()
+            if source and source.get_view_restrictions().exists():
+                # The copy would not inherit the restrictions of the source ancestors: restricted content
+                # would become public on the new site
+                self.stdout.write(self.style.WARNING(f"The {source_slug} page is restricted: it is not copied"))
+                source = None
+            if source and required_class and not issubclass(source.specific_class or Page, required_class):
+                self.stdout.write(
+                    self.style.WARNING(f"The {source_slug} page is not a {required_class.__name__}: it is not copied")
+                )
+                source = None
             # A page whose model is no longer installed cannot be copied
             if source and source.specific_class:
                 copy = source.specific.copy(
@@ -298,7 +319,9 @@ class Command(BaseCommand):
             for key, title, slug, source_slug in MENU_PAGES
         }
         self.pages |= {
-            key: self.copy_or_create(self.root, title, slug, source_slug, page_class=page_class)
+            key: self.copy_or_create(
+                self.root, title, slug, source_slug, page_class=page_class, required_class=page_class
+            )
             for key, title, slug, source_slug, page_class in NEWS_PAGES
         }
         self.theme_pages = [
@@ -328,11 +351,7 @@ class Command(BaseCommand):
                 width, height = willow.Image.open(file).get_size()
                 file.seek(0)
                 if image:
-                    image.renditions.all().delete()
-                    image.file.delete(save=False)
-                    image.file = ImageFile(file, name=path.name)
-                    image.width, image.height, image.file_hash, image.file_size = width, height, file_hash, None
-                    image.save()
+                    self.replace_image_file(image, file, path, width, height, file_hash)
                     self.stdout.write(self.style.SUCCESS(f"Image {title} updated"))
                 else:
                     image = image_model.objects.create(
@@ -344,6 +363,28 @@ class Command(BaseCommand):
                     )
             images[path.stem] = image
         return images
+
+    def replace_image_file(self, image, file, path: Path, width: int, height: int, file_hash: str):
+        """
+        Replaces the file of an existing image, keeping its id. The new file gets its own name, so that it
+        never overwrites the old one, which is deleted only once the change is committed.
+        """
+        storage = image.file.storage
+        old_name = image.file.name
+        old_values = (image.width, image.height, image.file_hash, image.file_size)
+        image.file = ImageFile(file, name=f"{path.stem}-{file_hash[:8]}{path.suffix}")
+        image.width, image.height, image.file_hash, image.file_size = width, height, file_hash, None
+        try:
+            image.save()
+        except Exception:
+            # The upload happens before the database update: delete the staged file, keep the old one
+            if image.file.name and image.file.name != old_name:
+                storage.delete(image.file.name)
+            image.file.name = old_name
+            image.width, image.height, image.file_hash, image.file_size = old_values
+            raise
+        image.renditions.all().delete()
+        transaction.on_commit(lambda: storage.delete(old_name))
 
     # Site settings and menus
 
@@ -466,13 +507,28 @@ class Command(BaseCommand):
         Updates one section of an existing home page, the rest of the page being kept.
         The sections of the body are found by the title of their first text block.
         """
-        root = root_node.get_children().filter(slug=ROOT_SLUG).first()
+        # Locks the page until the end of the transaction, so that concurrent runs do not publish stale content
+        root = root_node.get_children().filter(slug=ROOT_SLUG).select_for_update().first()
         if not root:
             self.stdout.write(self.style.WARNING(f"No {ROOT_SLUG} page: {section} section not updated"))
+            return
+        if root.has_unpublished_changes:
+            # Publishing the update would publish the pending draft too, or discard it
+            self.stdout.write(
+                self.style.WARNING(
+                    f"The {ROOT_SLUG} page has unpublished changes: publish or discard them, "
+                    f"then run the command again. {section.capitalize()} section not updated"
+                )
+            )
             return
 
         self.root = root.specific
         self.site = Site.objects.filter(root_page=self.root).first()
+        if section == "newsletter" and not self.site:
+            self.stdout.write(
+                self.style.WARNING(f"No site is rooted on the {ROOT_SLUG} page: newsletter section not updated")
+            )
+            return
         self.images = self.import_images()
         children = self.root.get_children()
         self.pages = {key: children.filter(slug=slug).first() for key, _title, slug, _source in MENU_PAGES}
@@ -487,15 +543,20 @@ class Command(BaseCommand):
             self.pages[key] = self.copy_or_create(self.root, title, slug, source_slug)
         return self.pages[key]
 
-    def find_body_section(self, body: list, title: str) -> int | None:
-        """Index of the full width section whose first text block contains the given title."""
+    def find_body_sections(self, body: list, title: str) -> list:
+        """
+        Indexes of the full width sections whose first text block has the given title as its heading
+        (there is no stable identifier of the sections: their block ids differ from page to page).
+        """
+        indexes = []
         for index, block in enumerate(body):
             if block["type"] != "fullwidthbackground":
                 continue
             texts = [child["value"] for child in block["value"].get("content", []) if child["type"] == "text"]
-            if texts and title in texts[0]:
-                return index
-        return None
+            heading = re.search(r"<h2[^>]*>(.*?)</h2>", texts[0], re.DOTALL) if texts else None
+            if heading and heading.group(1).strip() == title:
+                indexes.append(index)
+        return indexes
 
     def replace_body_section(self, title: str, new_section: dict | None):
         """
@@ -503,7 +564,10 @@ class Command(BaseCommand):
         A missing section is added at the end of the body (or nothing is done when removing it).
         """
         body = list(self.root.body.raw_data)
-        index = self.find_body_section(body, title)
+        indexes = self.find_body_sections(body, title)
+        if len(indexes) > 1:
+            raise CommandError(f"{len(indexes)} sections are titled “{title}”: the page is left unchanged")
+        index = indexes[0] if indexes else None
         if index is None:
             if new_section is None:
                 return
@@ -527,16 +591,23 @@ class Command(BaseCommand):
         children = self.root.get_children()
         for key, title, slug, source_slug, page_class in NEWS_PAGES:
             page = children.filter(slug=slug).first()
-            self.pages[key] = page or self.copy_or_create(self.root, title, slug, source_slug, page_class=page_class)
-        self.replace_body_section("<h2>Actualités</h2>", self.news_section())
+            if page and not issubclass(page.specific_class or Page, page_class):
+                # The tabs could not list it
+                page_type = page.specific_class.__name__ if page.specific_class else "Page"
+                raise CommandError(
+                    f"The {slug} page is a {page_type}, not a {page_class.__name__}: "
+                    "rename or move it, then run the command again"
+                )
+            self.pages[key] = page or self.copy_or_create(
+                self.root, title, slug, source_slug, page_class=page_class, required_class=page_class
+            )
+        self.replace_body_section("Actualités", self.news_section())
 
     def update_newsletter(self):
-        if self.site:
-            self.configure_newsletter()
-        else:
-            self.stdout.write(self.style.WARNING(f"No site is rooted on the {ROOT_SLUG} page: settings not updated"))
+        # The site exists: checked by update_section
+        self.configure_newsletter()
         # The newsletter is now displayed by the site settings, above the footer
-        self.replace_body_section("Abonnez-vous à la lettre", None)
+        self.replace_body_section("Abonnez-vous à la lettre de l’Ariane", None)
 
     def fill_home_page(self):
         self.root.hero = [self.hero()]
@@ -826,7 +897,6 @@ class Command(BaseCommand):
         def answer(html: str, link_text: str, url: str) -> str:
             return f'{html}<p><a href="{url}">{link_text}</a></p>'
 
-        root_url = f'<a linktype="page" id="{self.root.id}">'
         questions = [
             (
                 "Qu’est-ce que l’Ariane, et qu’est-ce qui change par rapport à la DINUM ?",
@@ -861,11 +931,6 @@ class Command(BaseCommand):
                     "Découvrir La Suite",
                     "https://lasuite.numerique.gouv.fr/",
                 ),
-            ),
-            (
-                "Comment se former à l’IA ou à l’accessibilité ?",
-                "<p>Réponse à construire avec l’équipe : formations existantes et pages de destination à "
-                f"identifier.</p><p>{root_url}Voir les formations</a></p>",
             ),
         ]
         quick_access = {
