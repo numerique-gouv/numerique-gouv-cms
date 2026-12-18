@@ -200,7 +200,7 @@ alias messages := makemessages
 # Update the translation files
 [group('Internationalization')]
 makemessages:
-    {{docker_cmd}} {{uv_run}} python manage.py makemessages -l fr --ignore=manage.py --ignore=config --ignore=medias --ignore=__init__.py --ignore=staticfiles --ignore=node_modules --no-location
+    {{docker_cmd}} {{uv_run}} python manage.py makemessages -l fr --ignore=manage.py --ignore=config --ignore=medias --ignore=__init__.py --ignore=gunicorn.conf.py --ignore=playwright-report --ignore=staticfiles --ignore=node_modules --no-location
 
 #### Production-related recipes
 

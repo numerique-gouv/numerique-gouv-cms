@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="153" viewBox="0 0 272 153"><rect width="272" height="153" fill="#f5f5fe"/><svg x="88" y="28.5" width="96" height="96" viewBox="0 0 96 96" style="--s:.15s"><style>
+.a-pop,.a-ring{transform-box:fill-box;transform-origin:center}
+.a-spin{transform-box:view-box;transform-origin:40px 56px}
+.a-spin,.a-flow,.a-ring{stroke:#000091}
+.a-ring{opacity:0}
+.a-dash{opacity:0;animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards}
+.a-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .8s cubic-bezier(.22,1,.36,1) calc(var(--s) + var(--dd,.15s)) forwards}
+.a-pop{transform:scale(0);animation:dot .4s cubic-bezier(.34,1.56,.64,1) calc(var(--s) + var(--t,.6s)) forwards}
+.a-spin{animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards,spin 40s linear var(--s) infinite}
+.a-flow{animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards,flow 1.6s linear calc(var(--s) + .6s) infinite}
+.a-ring{animation:ring 2.8s cubic-bezier(.22,1,.36,1) calc(var(--s) + 1.4s) infinite}
+@keyframes in{to{opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes dot{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flow{to{stroke-dashoffset:-12}}
+@keyframes ring{0%{opacity:.8;transform:scale(1)}70%,100%{opacity:0;transform:scale(3.2)}}
+@media (prefers-reduced-motion:reduce){
+.a-dash,.a-draw,.a-pop,.a-spin,.a-flow,.a-ring{animation:none}
+.a-dash,.a-spin,.a-flow{opacity:1}
+.a-draw{stroke-dashoffset:0}
+.a-pop{transform:none}
+}
+</style><line class="a-dash" x1="4" y1="48" x2="92" y2="48" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><path class="a-draw" pathLength="1" d="M18 10L60 44" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><path class="a-draw" pathLength="1" d="M18 86L60 52" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><path class="a-dash a-flow" d="M8 26C22 22 18 74 32 66S40 34 50 42S56 50 60 48" fill="none" stroke="#161616" stroke-width="1.25" stroke-dasharray="2 4" stroke-linecap="round"/><line class="a-draw" style="--dd:.4s" pathLength="1" x1="60" y1="48" x2="88" y2="48" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><circle class="a-pop" style="--t:.1s" cx="8" cy="26" r="4" fill="#fff" stroke="#161616" stroke-width="1.25"/><circle class="a-pop" style="--t:.85s" cx="88" cy="48" r="3" fill="#161616"/></svg></svg>

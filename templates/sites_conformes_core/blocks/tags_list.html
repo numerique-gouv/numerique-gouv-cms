@@ -1,0 +1,10 @@
+{% load static wagtailcore_tags %}
+{% comment %}
+  Override: the upstream template iterates over `block.value`, which is only set when the list
+  is a top-level block of the page; nested in a column, `block` is the parent block.
+{% endcomment %}
+<ul class="fr-tags-group">
+  {% for tag in value %}
+    <li>{% include_block tag %}</li>
+  {% endfor %}
+</ul>

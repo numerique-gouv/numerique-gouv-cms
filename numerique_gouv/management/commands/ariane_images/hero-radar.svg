@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><style>
+.rc,.rp circle,.sonar{transform-box:fill-box;transform-origin:center}
+.rc{animation:dot .4s cubic-bezier(.34,1.56,.64,1) both}
+.sweep{transform-box:view-box;transform-origin:200px 200px;animation:sweep 1.4s cubic-bezier(.65,0,.35,1) .2s both,fade .3s ease-out 1.6s forwards}
+.rp line{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .35s cubic-bezier(.22,1,.36,1) var(--d) forwards}
+.rp circle{transform:scale(0);animation:dot .35s cubic-bezier(.34,1.56,.64,1) calc(var(--d) + .18s) forwards}
+.tag{opacity:0;animation:tag .4s cubic-bezier(.34,1.56,.64,1) var(--d) forwards}
+.sonar{opacity:0;animation:sonar 7.5s cubic-bezier(.22,1,.36,1) var(--d) infinite}
+@keyframes dot{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes sweep{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes fade{to{opacity:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes tag{from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes sonar{0%{opacity:.8;transform:scale(1)}21.3%,100%{opacity:0;transform:scale(4.5)}}
+@media (prefers-reduced-motion:reduce){
+.sweep,.sonar{display:none}
+.rc,.rp line,.rp circle,.tag{animation:none}
+.rp line{stroke-dashoffset:0}
+.rp circle{transform:none}
+.tag{opacity:1}
+}
+</style>
+<circle cx="200" cy="200" r="60" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="3 5"/>
+<circle cx="200" cy="200" r="120" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="3 5"/>
+<circle cx="200" cy="200" r="180" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="0"/>
+<line x1="20" y1="200" x2="380" y2="200" stroke="#161616" stroke-width="0.5" stroke-dasharray="2 6"/>
+<line x1="200" y1="20" x2="200" y2="380" stroke="#161616" stroke-width="0.5" stroke-dasharray="2 6"/>
+<g class="rp" style="--d:0.62s"><line x1="200" y1="200" x2="296" y2="80" stroke="#161616" stroke-width="0.75" pathLength="1"/><circle cx="296" cy="80" r="5" fill="#161616"/></g>
+<g class="rp" style="--d:1.11s"><line x1="200" y1="200" x2="72" y2="136" stroke="#161616" stroke-width="0.75" pathLength="1"/><circle cx="72" cy="136" r="5" fill="#161616"/></g>
+<g class="rp" style="--d:0.78s"><line x1="200" y1="200" x2="328" y2="232" stroke="#161616" stroke-width="0.75" pathLength="1"/><circle cx="328" cy="232" r="5" fill="#161616"/></g>
+<g class="rp" style="--d:0.95s"><line x1="200" y1="200" x2="120" y2="312" stroke="#161616" stroke-width="0.75" pathLength="1"/><circle cx="120" cy="312" r="5" fill="#161616"/></g>
+<g class="rp" style="--d:0.88s"><line x1="200" y1="200" x2="240" y2="360" stroke="#161616" stroke-width="0.75" pathLength="1"/><circle cx="240" cy="360" r="5" fill="#161616"/></g>
+<circle class="sonar" style="--d:1.9s" cx="296" cy="80" r="5" fill="none" stroke="#000091" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle class="sonar" style="--d:6.4s" cx="72" cy="136" r="5" fill="none" stroke="#000091" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle class="sonar" style="--d:4.9s" cx="328" cy="232" r="5" fill="none" stroke="#000091" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle class="sonar" style="--d:3.4s" cx="120" cy="312" r="5" fill="none" stroke="#000091" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<circle class="sonar" style="--d:7.9s" cx="240" cy="360" r="5" fill="none" stroke="#000091" stroke-width="1" vector-effect="non-scaling-stroke"/>
+<line class="sweep" x1="200" y1="200" x2="200" y2="20" stroke="#161616" stroke-width="1.25"/>
+<circle class="rc" cx="200" cy="200" r="7" fill="#fff" stroke="#161616" stroke-width="1.5"/>
+<g class="tag" style="--d:0.62s;transform-box:fill-box;transform-origin:center bottom"><rect x="279" y="48" width="34" height="22" rx="11" fill="#fff" stroke="#161616"/><text x="296" y="63" text-anchor="middle" font-family="Marianne, Arial, sans-serif" font-size="12" font-weight="600" fill="#161616">IA</text></g>
+<g class="tag" style="--d:1.11s;transform-box:fill-box;transform-origin:center bottom"><rect x="48" y="104" width="48" height="22" rx="11" fill="#fff" stroke="#161616"/><text x="72" y="119" text-anchor="middle" font-family="Marianne, Arial, sans-serif" font-size="12" font-weight="600" fill="#161616">Data</text></g>
+<g class="tag" style="--d:0.78s;transform-box:fill-box;transform-origin:center bottom"><rect x="300.5" y="200" width="55" height="22" rx="11" fill="#fff" stroke="#161616"/><text x="328" y="215" text-anchor="middle" font-family="Marianne, Arial, sans-serif" font-size="12" font-weight="600" fill="#161616">Cloud</text></g>
+<g class="tag" style="--d:0.95s;transform-box:fill-box;transform-origin:center bottom"><rect x="47" y="280" width="146" height="22" rx="11" fill="#fff" stroke="#161616"/><text x="120" y="295" text-anchor="middle" font-family="Marianne, Arial, sans-serif" font-size="12" font-weight="600" fill="#161616">Identité numérique</text></g>
+<g class="tag" style="--d:0.88s;transform-box:fill-box;transform-origin:center bottom"><rect x="188" y="328" width="104" height="22" rx="11" fill="#fff" stroke="#161616"/><text x="240" y="343" text-anchor="middle" font-family="Marianne, Arial, sans-serif" font-size="12" font-weight="600" fill="#161616">Souveraineté</text></g>
+</svg>

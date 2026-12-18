@@ -8,13 +8,14 @@ from dsfr.constants import COLOR_CHOICES_ILLUSTRATION
 from modelcluster.fields import ParentalManyToManyField
 from sites_conformes.blog.models import AbstractBlogEntryPage, BlogIndexPage, Organization
 from sites_conformes.core.blocks import ButtonsHorizontalListBlock, TextAndCTA
-from sites_conformes.core.models import CatalogIndexPage
+from sites_conformes.core.models import CatalogIndexPage, CmsDsfrConfig
 from sites_conformes.core.services.url_params import get_param_int, get_param_year
 from sites_conformes.events.models import EventEntryPage, EventsIndexPage
 from wagtail import blocks
 from wagtail.admin.panels import FieldPanel, FieldRowPanel, HelpPanel, MultiFieldPanel, ObjectList, TabbedInterface
 from wagtail.contrib.routable_page.models import path
-from wagtail.fields import StreamField
+from wagtail.contrib.settings.models import BaseSiteSetting, register_setting
+from wagtail.fields import RichTextField, StreamField
 from wagtail.images import get_image_model_string
 from wagtail.snippets.models import register_snippet
 
@@ -821,3 +822,62 @@ class Offertype(BaseCategory):
 class TargetAudience(BaseCategory):
     class Meta:
         verbose_name = _("Target Audience")
+
+
+@register_setting(icon="mail")
+class NewsletterSettings(BaseSiteSetting):
+    """
+    Complements the newsletter block of Sites Conformes (CmsDsfrConfig): a rich text, which can contain
+    a bulleted list, and an illustration displayed next to it when there are no social media links.
+    """
+
+    title = models.CharField(
+        _("Title"),
+        max_length=255,
+        blank=True,
+        help_text=_("Defaults to “Subscribe to our newsletter”."),
+    )
+    text = RichTextField(
+        _("Text"),
+        features=["bold", "italic", "link", "ul"],
+        blank=True,
+        help_text=_("Replaces the newsletter description of the site settings when filled in."),
+    )  # type: ignore
+    image = models.ForeignKey(
+        get_image_model_string(),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name=_("Image"),
+        help_text=_(
+            "Decorative illustration displayed to the right of the text, only if no social media link is set. "
+            "Its bottom is aligned with the bottom of the block."
+        ),
+    )
+
+    panels = [
+        HelpPanel(
+            content=_(
+                "The registration URL of the newsletter is set in the site settings "
+                "(“Newsletter, social media and share links” tab)."
+            )
+        ),
+        FieldPanel("title"),
+        FieldPanel("text"),
+        FieldPanel("image"),
+    ]
+
+    class Meta:
+        verbose_name = _("Newsletter")
+
+    @property
+    def dsfr_config(self) -> CmsDsfrConfig:
+        return CmsDsfrConfig.for_site(self.site)
+
+    def show_newsletter_block(self) -> bool:
+        config = self.dsfr_config
+        return bool(config.newsletter_url and (self.text or config.newsletter_description))
+
+    def show_image(self) -> bool:
+        return bool(self.image) and not self.dsfr_config.show_social_block()
