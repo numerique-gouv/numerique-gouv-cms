@@ -376,6 +376,25 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         root.body.stream_block.clean(root.body)
         self.assertIn("<li>Doctrine cloud</li>", self.get_home_html())
 
+    def test_update_section_does_not_replace_existing_images(self):
+        self.call_command()
+        image_model = get_image_model()
+        image = image_model.objects.get(title="Ariane – role-piloter")
+        # An image whose file differs from the one of the mockup
+        image.file = ContentFile(b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', name="old.svg")
+        image.width, image.height, image.file_hash = 1, 1, "old-hash"
+        image.save()
+        file_name = image.file.name
+        image_count = image_model.objects.count()
+
+        call_command("create_ariane_home", update_section="role", stdout=StringIO())
+
+        image.refresh_from_db()
+        self.assertEqual((image.file.name, image.file_hash, image.width, image.height), (file_name, "old-hash", 1, 1))
+        self.assertEqual(image_model.objects.count(), image_count)
+        piloter = self.get_root().body[0].value["content"][1].value["items"][0].value
+        self.assertEqual(piloter["image"].id, image.id)
+
     def test_update_newsletter_configures_the_site_and_removes_the_body_section(self):
         root = self.make_previous_version()
         body_count = len(root.body.raw_data)

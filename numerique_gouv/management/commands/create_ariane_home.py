@@ -193,8 +193,9 @@ class Command(BaseCommand):
     of the pages of the default site (when they exist) or empty pages, so that the default site is left untouched.
     If the root page already exists, only the missing entries of the top menu are added.
     With --update-images, only the images are imported again (see import_images), nothing else is changed.
-    With --update-section, only one section of the existing home page is updated (see the update_* methods);
-    --update-news is kept as an alias of --update-section news.
+    With --update-section, only one section of the existing home page is updated (see the update_* methods),
+    existing images being kept as is (only the missing ones are imported); --update-news is kept as an alias
+    of --update-section news.
     """
 
     def add_arguments(self, parser):
@@ -330,17 +331,21 @@ class Command(BaseCommand):
 
     # Images
 
-    def import_images(self) -> dict:
+    def import_images(self, replace_changed: bool = True) -> dict:
         """
         Imports the images extracted from the mockup, keyed by file name without extension.
-        Images are shared between sites: an image with the same title is reused,
-        and its file is replaced if it changed since the last import.
+        Images are shared between sites: an image with the same title is reused.
+        With `replace_changed`, its file is replaced if it changed since the last import;
+        otherwise it is kept as is, and only the missing images are created.
         """
         image_model = get_image_model()
         images = {}
         for path in sorted(IMAGES_DIR.iterdir()):
             title = f"Ariane – {path.stem}"
             image = image_model.objects.filter(title=title).first()
+            if image and not replace_changed:
+                images[path.stem] = image
+                continue
             with path.open("rb") as file:
                 file_hash = hash_filelike(file)
                 if image and image.get_file_hash() == file_hash:
@@ -529,7 +534,8 @@ class Command(BaseCommand):
                 self.style.WARNING(f"No site is rooted on the {ROOT_SLUG} page: newsletter section not updated")
             )
             return
-        self.images = self.import_images()
+        # Existing images are kept: only --update-images replaces them
+        self.images = self.import_images(replace_changed=False)
         children = self.root.get_children()
         self.pages = {key: children.filter(slug=slug).first() for key, _title, slug, _source in MENU_PAGES}
         getattr(self, f"update_{section}")()
@@ -541,7 +547,7 @@ class Command(BaseCommand):
         if not self.pages.get(key):
             title, slug, source_slug = next((t, s, src) for k, t, s, src in MENU_PAGES if k == key)
             self.pages[key] = self.copy_or_create(self.root, title, slug, source_slug)
-        return self.pages[key]
+        return self.pages[key]  # type: ignore
 
     def find_body_sections(self, body: list, title: str) -> list:
         """
