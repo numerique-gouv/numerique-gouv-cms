@@ -1,4 +1,4 @@
-{% load i18n static wagtailcore_tags wagtailimages_tags %}
+{% load i18n numerique_filters static wagtailcore_tags wagtailimages_tags %}
 {# Same as sites_conformes_core/heros/hero_image_text.html, followed by a row with a text and logos #}
 {# djlint: off H021 #}
 <div style="{% if value.layout.background_color %}background-color: var(--background-alt-{{ value.layout.background_color }});
@@ -29,13 +29,15 @@
             {% for logo in value.logos %}
               <li>
                 {% if logo.link %}
-                  <a href="{{ logo.link }}"
-                     {% if logo.link.0 != '/' and request.get_host not in logo.link %}target="_blank" rel="noopener noreferrer"{% endif %}>
-                    {% image logo.image original %}
-                    {% if logo.link.0 != "/" and request.get_host not in logo.link %}
-                      <span class="fr-sr-only">{% translate "Opens a new window" %}</span>
-                    {% endif %}
-                  </a>
+                  {% with external=logo.link|is_external_link:request %}
+                    <a href="{{ logo.link }}"
+                       {% if external %}target="_blank" rel="noopener noreferrer"{% endif %}>
+                      {% image logo.image original %}
+                      {% if external %}
+                        <span class="fr-sr-only">{% translate "Opens a new window" %}</span>
+                      {% endif %}
+                    </a>
+                  {% endwith %}
                 {% else %}
                   {% image logo.image original %}
                 {% endif %}

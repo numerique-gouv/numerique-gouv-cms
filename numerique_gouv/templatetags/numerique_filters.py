@@ -1,4 +1,5 @@
 from decimal import Decimal
+from urllib.parse import urlparse
 
 from django import template
 from sites_conformes.core.templatetags.wagtail_dsfr_tags import FILTERS, build_toggle_url_query_string
@@ -20,6 +21,20 @@ def replace(value, args=",|."):
 @register.filter
 def is_numerique_blog_entry_page(value):
     return isinstance(value, NumeriqueBlogEntryPage)
+
+
+@register.filter
+def is_external_link(url, request=None) -> bool:
+    """
+    Whether the link points to another host than the current one (protocol-relative URLs included).
+    Without a request, any link with a host is considered external.
+    """
+    netloc = urlparse(str(url or "")).netloc.lower()
+    if not netloc:
+        return False
+    if not request:
+        return True
+    return netloc != request.get_host().lower()
 
 
 @register.filter

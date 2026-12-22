@@ -21,13 +21,17 @@ async function submitFormOf(page: Page, name: string) {
     .click()
 }
 
-// Path of the reset link in the newest email sent to the e2e user after `since`
-function findResetLink(since: number): string | undefined {
-  if (!fs.existsSync(EMAILS_DIR)) return undefined
-  const emails = fs
-    .readdirSync(EMAILS_DIR)
+// Names of the email files written so far
+function listEmails(): string[] {
+  return fs.existsSync(EMAILS_DIR) ? fs.readdirSync(EMAILS_DIR) : []
+}
+
+// Path of the reset link in the newest email sent to the e2e user,
+// among the files that are not in `before` (so never an earlier test's email)
+function findResetLink(before: Set<string>): string | undefined {
+  const emails = listEmails()
+    .filter((name) => !before.has(name))
     .map((name) => path.join(EMAILS_DIR, name))
-    .filter((file) => fs.statSync(file).mtimeMs >= since)
     .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)
     .map((file) => fs.readFileSync(file, "utf-8"))
     .filter((content) => content.includes(`To: ${USER_EMAIL}`))
@@ -37,15 +41,14 @@ function findResetLink(since: number): string | undefined {
 
 // Request a password reset for the e2e user, then open the link of the email
 async function openResetLink(page: Page) {
-  // File times may have a coarse resolution
-  const since = Date.now() - 1000
+  const before = new Set(listEmails())
   await page.goto(RESET_URL)
   await page.locator('input[name="email"]').fill(USER_EMAIL)
   await submitFormOf(page, "email")
   await expect(page).toHaveURL(/\/password_reset\/done\/$/)
 
   let link: string | undefined
-  await expect.poll(() => (link = findResetLink(since)), { timeout: 10_000 }).toBeTruthy()
+  await expect.poll(() => (link = findResetLink(before)), { timeout: 10_000 }).toBeTruthy()
   // The token moves from the URL to the session, through a redirect
   await page.goto(link!)
   await expect(page).toHaveURL(/\/password_reset\/confirm\/[^/]+\/set-password\/$/)

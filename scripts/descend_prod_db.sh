@@ -21,6 +21,11 @@ fi
 # Caution, as of the Scalingo CLI app 1.39.0, the pipe separator ('|') has been replaced with a "BOX DRAWINGS LIGHT VERTICAL" ('│')
 pg_uuid=`scalingo --region "${TARGET_REGION}" --app "${TARGET_APP}" addons | grep "PostgreSQL" | awk -F ['│'] '{print $3}' | xargs`
 
+if [[ -z "$pg_uuid" ]]; then
+    echo "No PostgreSQL add-on found for ${TARGET_APP} (${TARGET_REGION})" 1>&2
+    exit 1
+fi
+
 echo "Backup UUID: ${pg_uuid}"
 
 cd ${BACKUP_DIR}

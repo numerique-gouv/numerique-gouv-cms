@@ -225,6 +225,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        # Files stored by the current run, deleted if its transaction is rolled back
+        self.uploaded_files = []
         if options["update_images"]:
             self.import_images()
             return
@@ -235,8 +237,7 @@ class Command(BaseCommand):
 
         section = "news" if options["update_news"] else options["update_section"]
         if section:
-            with transaction.atomic():
-                self.update_section(root_node, section)
+            self.run_atomic(self.update_section, root_node, section)
             return
 
         existing_root = root_node.get_children().filter(slug=ROOT_SLUG).first()
@@ -245,23 +246,41 @@ class Command(BaseCommand):
             self.complete_top_menu(existing_root)
             return
 
-        with transaction.atomic():
-            self.root = self.create_page(root_node, NumeriquePage, ROOT_SLUG, title="Accueil Ariane")
-            self.site = Site.objects.create(
-                hostname=options["hostname"],
-                port=options["port"],
-                root_page=self.root,
-                site_name="Ariane",
-                is_default_site=False,
-            )
-            self.stdout.write(self.style.SUCCESS(f"Site {self.site.hostname}:{self.site.port} created"))
+        self.run_atomic(self.create_site, root_node, options)
 
-            self.images = self.import_images()
-            self.create_menu_pages()
-            self.configure_site()
-            self.configure_newsletter()
-            self.create_menus()
-            self.fill_home_page()
+    def run_atomic(self, func, *args):
+        """
+        Runs `func` in a transaction. Files are not transactional: on rollback, the files it uploaded
+        are deleted (replaced files are kept, as they are only deleted once the change is committed).
+        """
+        self.uploaded_files = []
+        try:
+            with transaction.atomic():
+                func(*args)
+        except BaseException:
+            for storage, name in self.uploaded_files:
+                storage.delete(name)
+            raise
+        finally:
+            self.uploaded_files = []
+
+    def create_site(self, root_node: Page, options: dict):
+        self.root = self.create_page(root_node, NumeriquePage, ROOT_SLUG, title="Accueil Ariane")
+        self.site = Site.objects.create(
+            hostname=options["hostname"],
+            port=options["port"],
+            root_page=self.root,
+            site_name="Ariane",
+            is_default_site=False,
+        )
+        self.stdout.write(self.style.SUCCESS(f"Site {self.site.hostname}:{self.site.port} created"))
+
+        self.images = self.import_images()
+        self.create_menu_pages()
+        self.configure_site()
+        self.configure_newsletter()
+        self.create_menus()
+        self.fill_home_page()
 
     # Pages
 
@@ -308,11 +327,30 @@ class Command(BaseCommand):
                     keep_live=True,
                     log_action=None,
                 )
+                self.remove_restricted_copies(source, copy)
                 self.stdout.write(self.style.SUCCESS(f"Page {source_slug} copied to {slug} with id {copy.id}"))
                 return copy
             self.stdout.write(self.style.WARNING(f"No page {source_slug} to copy: an empty {slug} page is created"))
 
         return self.create_page(parent, page_class, slug, title=title)
+
+    def remove_restricted_copies(self, source: Page, copy: Page):
+        """
+        Deletes the copies of the restricted descendants of `source` (with their subpages): Wagtail only
+        copies the restrictions of the top page, so they would become public on the new site.
+        Copies are matched on their URL path, sibling slugs being unique.
+        """
+        restricted = (
+            Page.objects.descendant_of(source).filter(view_restrictions__isnull=False).distinct().order_by("path")
+        )
+        for page in restricted:
+            relative_path = page.url_path[len(source.url_path) :]
+            page_copy = Page.objects.filter(url_path=copy.url_path + relative_path).first()
+            # Already deleted with a restricted ancestor otherwise
+            if page_copy:
+                page_copy.delete()
+                self.stdout.write(self.style.WARNING(f"The {page.slug} subpage is restricted: it is not copied"))
+        copy.refresh_from_db()
 
     def create_menu_pages(self):
         self.pages = {
@@ -366,6 +404,7 @@ class Command(BaseCommand):
                         height=height,
                         file_hash=file_hash,
                     )
+                    self.uploaded_files.append((image.file.storage, image.file.name))
             images[path.stem] = image
         return images
 
@@ -388,6 +427,7 @@ class Command(BaseCommand):
             image.file.name = old_name
             image.width, image.height, image.file_hash, image.file_size = old_values
             raise
+        self.uploaded_files.append((storage, image.file.name))
         image.renditions.all().delete()
         transaction.on_commit(lambda: storage.delete(old_name))
 

@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from numerique_gouv.models import NumeriqueBlogEntryPage, NumeriquePage
 from numerique_gouv.templatetags.numerique_filters import (
     first_item_id,
+    is_external_link,
     is_numerique_blog_entry_page,
     numerique_toggle_url_filter,
     replace,
@@ -73,3 +74,32 @@ class NumeriqueToggleUrlFilterTestCase(SimpleTestCase):
 
     def test_still_handles_sites_conformes_filters(self):
         self.assertEqual(numerique_toggle_url_filter(self.get_context(), year=2026), "?year=2026")
+
+
+class IsExternalLinkFilterTestCase(SimpleTestCase):
+    def setUp(self):
+        self.request = RequestFactory().get("/", HTTP_HOST="ariane.localhost:8000")
+
+    def test_relative_links_are_internal(self):
+        for url in ["/page/", "page/", "#ancre", "", None]:
+            with self.subTest(url=url):
+                self.assertFalse(is_external_link(url, self.request))
+
+    def test_links_to_the_current_host_are_internal(self):
+        for url in ["http://ariane.localhost:8000/page/", "//ARIANE.localhost:8000/page/"]:
+            with self.subTest(url=url):
+                self.assertFalse(is_external_link(url, self.request))
+
+    def test_links_to_other_hosts_are_external(self):
+        urls = [
+            "https://example.com/ariane.localhost:8000",
+            "//example.com/page/",
+            "https://ariane.localhost:8000.example.com/",
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertTrue(is_external_link(url, self.request))
+
+    def test_links_with_a_host_are_external_without_request(self):
+        self.assertTrue(is_external_link("https://example.com/", None))
+        self.assertFalse(is_external_link("/page/", None))

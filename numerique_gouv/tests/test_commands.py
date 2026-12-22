@@ -511,6 +511,42 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
         news = NumeriqueBlogIndexPage.objects.child_of(self.get_root()).get(slug="actualites")
         self.assertEqual(news.get_children().count(), 0)
 
+    def test_restricted_subpages_of_copied_pages_are_not_copied(self):
+        article = Page.objects.child_of(self.news).get(slug="article-1")
+        restricted = self.add_page(article, NumeriqueBlogEntryPage, "sous-article", "Sous-article")
+        PageViewRestriction.objects.create(page=article, restriction_type=PageViewRestriction.LOGIN)
+        PageViewRestriction.objects.create(page=restricted, restriction_type=PageViewRestriction.LOGIN)
+        stdout = StringIO()
+
+        call_command("create_ariane_home", port=80, stdout=stdout)
+
+        news = NumeriqueBlogIndexPage.objects.child_of(self.get_root()).get(slug="actualites")
+        self.assertEqual(list(news.get_children().values_list("slug", flat=True)), ["article-2"])
+        self.assertEqual(news.numchild, 1)
+        self.assertIn("The article-1 subpage is restricted", stdout.getvalue())
+        # The source pages are kept
+        self.assertTrue(Page.objects.filter(id=restricted.id).exists())
+
+    def test_uploaded_images_are_deleted_on_rollback(self):
+        root = self.make_previous_version()
+        body = list(root.body.raw_data)
+        root.body = [*body, body[0]]
+        root.save_revision().publish()
+        image_model = get_image_model()
+        image = image_model.objects.get(title="Ariane – role-piloter")
+        storage, file_name = image.file.storage, image.file.name
+        image.delete()
+        # The file of the deleted image may be kept by the storage: remove it so that the check is meaningful
+        if storage.exists(file_name):
+            storage.delete(file_name)
+        names_before = set(storage.listdir("original_images")[1])
+
+        with self.assertRaises(CommandError):
+            call_command("create_ariane_home", update_section="role", stdout=StringIO())
+
+        self.assertFalse(image_model.objects.filter(title="Ariane – role-piloter").exists())
+        self.assertEqual(set(storage.listdir("original_images")[1]), names_before)
+
     def test_menus_belong_to_the_new_site_only(self):
         self.call_command()
 

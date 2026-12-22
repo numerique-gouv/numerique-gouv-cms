@@ -258,8 +258,10 @@ test.describe("Adjustable columns in a full width background", () => {
     const before = await background.getByText("Texte avant les colonnes").boundingBox()
     const columnText = await wide.getByText("Colonne large").boundingBox()
     const after = await background.getByText("Texte après les colonnes").boundingBox()
-    expect(before!.y + before!.height).toBeLessThanOrEqual(columnText!.y)
-    expect(after!.y).toBeGreaterThanOrEqual(columnText!.y + columnText!.height)
+    expect(before && columnText && after).toBeTruthy()
+    if (!before || !columnText || !after) return
+    expect(before.y + before.height).toBeLessThanOrEqual(columnText.y)
+    expect(after.y).toBeGreaterThanOrEqual(columnText.y + columnText.height)
   })
 
   test("the columns are stacked on mobile", async ({ page }) => {
