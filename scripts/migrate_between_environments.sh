@@ -1,20 +1,25 @@
 #!/bin/bash
 
-# Copy the database and the media files of the production app to the staging app
+# Copy the database and the media files of a Scalingo app (source) to another one (target)
 #
-# Usage: descend_prod_to_staging.sh [--db-only | --medias-only]
+# Usage: migrate_between_environments.sh [--reverse] [--from-app APP] [--from-region REGION]
+#                                        [--to-app APP] [--to-region REGION] [--db-only | --medias-only]
 #
-# The database comes from the latest Scalingo backup of the production app, so that the
-# production database is not loaded. The media files are synchronized from the production
-# S3 bucket to the staging one (the S3 user of staging needs s3:ListBucket), then the ACLs and
-# Cache-Control headers of the copied files are set by the set_s3_cache_control command of the
-# staging app. The secrets of both apps are read from their Scalingo env.
+# By default, the source is the production app (PROD_APP, PROD_REGION) and the target is the
+# staging app (STAGING_APP, STAGING_REGION). --reverse swaps them (staging to production).
+# --from-app / --to-app override the source / target app, and --from-region / --to-region their
+# region. PROD_REGION defaults to osc-fr1 and STAGING_REGION to PROD_REGION. An app given with
+# --from-app / --to-app is in STAGING_REGION if it is STAGING_APP, in PROD_REGION otherwise.
 #
-# PROD_REGION defaults to osc-fr1, STAGING_REGION defaults to PROD_REGION.
+# The database comes from the latest Scalingo backup of the source app, so that the source
+# database is not loaded. The media files are synchronized from the source S3 bucket to the
+# target one (the S3 user of the target needs s3:ListBucket), then the ACLs and Cache-Control
+# headers of the copied files are set by the set_s3_cache_control command of the target app.
+# The secrets of both apps are read from their Scalingo env.
 #
-# Production must run PostgreSQL 15 or newer and staging PostgreSQL 18 or newer. Staging must not
-# be older than production, and the local pg_restore must be able to read the dump without being
-# newer than the staging server. These checks run before anything is modified.
+# Both apps must run PostgreSQL 15 or newer. The target must not be older than the source, and
+# the local pg_restore must be able to read the dump without being newer than the target server.
+# These checks run before anything is modified.
 
 # Manage environment variables
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
@@ -26,42 +31,106 @@ set +a
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 [--db-only | --medias-only]" 1>&2
+    echo "Usage: $0 [--reverse] [--from-app APP] [--from-region REGION]" \
+        "[--to-app APP] [--to-region REGION] [--db-only | --medias-only]" 1>&2
     exit 1
 }
 
 DO_DB=1
 DO_MEDIAS=1
-for arg in "$@"; do
-    case "$arg" in
+REVERSE=0
+FROM_APP=""
+FROM_REGION=""
+TO_APP=""
+TO_REGION=""
+
+# Print the value of an option, or stop when it is missing: option_value NAME VALUE
+option_value() {
+    if [[ -z "${2:-}" || "${2}" == --* ]]; then
+        echo "Missing value for ${1}" 1>&2
+        usage
+    fi
+    printf '%s' "$2"
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
         --db-only)
             DO_MEDIAS=0
             ;;
         --medias-only)
             DO_DB=0
             ;;
+        --reverse)
+            REVERSE=1
+            ;;
+        --from-app)
+            FROM_APP="$(option_value "$1" "${2:-}")" || exit 1
+            shift
+            ;;
+        --from-region)
+            FROM_REGION="$(option_value "$1" "${2:-}")" || exit 1
+            shift
+            ;;
+        --to-app)
+            TO_APP="$(option_value "$1" "${2:-}")" || exit 1
+            shift
+            ;;
+        --to-region)
+            TO_REGION="$(option_value "$1" "${2:-}")" || exit 1
+            shift
+            ;;
         *)
+            echo "Unknown option: $1" 1>&2
             usage
             ;;
     esac
+    shift
 done
 if [[ $DO_DB -eq 0 && $DO_MEDIAS -eq 0 ]]; then
     echo "--db-only and --medias-only cannot be used together" 1>&2
     usage
 fi
 
-if [[ -z "${PROD_APP:-}" ]]; then
-    echo "Please set PROD_APP" 1>&2
-    exit 1
+#### Source and target apps
+
+PROD_REGION=${PROD_REGION:-osc-fr1}
+STAGING_REGION=${STAGING_REGION:-$PROD_REGION}
+
+# Print the default region of an app: the one of the production or staging app, PROD_REGION otherwise
+app_region() {
+    if [[ -n "${STAGING_APP:-}" && "$1" == "$STAGING_APP" ]]; then
+        printf '%s' "${STAGING_REGION}"
+    else
+        printf '%s' "${PROD_REGION}"
+    fi
+}
+
+# Print the value of PROD_APP or STAGING_APP, or stop when it is empty: env_app PROD_APP|STAGING_APP
+# (they are only required when they are used)
+env_app() {
+    if [[ -z "${!1:-}" ]]; then
+        echo "Please set ${1}, or give the app with --from-app / --to-app" 1>&2
+        return 1
+    fi
+    printf '%s' "${!1}"
+}
+
+if [[ $REVERSE -eq 1 ]]; then
+    DEFAULT_SOURCE=STAGING_APP
+    DEFAULT_TARGET=PROD_APP
+else
+    DEFAULT_SOURCE=PROD_APP
+    DEFAULT_TARGET=STAGING_APP
 fi
 
-if [[ -z "${STAGING_APP:-}" ]]; then
-    echo "Please set STAGING_APP" 1>&2
-    exit 1
-fi
+SOURCE_APP=${FROM_APP:-$(env_app ${DEFAULT_SOURCE})} || exit 1
+SOURCE_REGION=${FROM_REGION:-$(app_region "${SOURCE_APP}")}
+TARGET_APP=${TO_APP:-$(env_app ${DEFAULT_TARGET})} || exit 1
+TARGET_REGION=${TO_REGION:-$(app_region "${TARGET_APP}")}
 
-if [[ "$PROD_APP" == "$STAGING_APP" ]]; then
-    echo "PROD_APP and STAGING_APP are both set to ${PROD_APP}, aborting" 1>&2
+if [[ "$SOURCE_APP" == "$TARGET_APP" && "$SOURCE_REGION" == "$TARGET_REGION" ]]; then
+    echo "The source and the target are both ${SOURCE_APP} (${SOURCE_REGION}), aborting" 1>&2
     exit 1
 fi
 
@@ -71,16 +140,13 @@ if [[ $DO_DB -eq 1 && -z "${BACKUP_DIR:-}" ]]; then
     exit 1
 fi
 
-PROD_REGION=${PROD_REGION:-osc-fr1}
-STAGING_REGION=${STAGING_REGION:-$PROD_REGION}
 TUNNEL_PORT=${TUNNEL_PORT:-10000}
 # Seconds to wait for each attempt: the CLI can take about 30s to get its access token
 TUNNEL_TIMEOUT=${TUNNEL_TIMEOUT:-60}
 SC_RETRIES=${SC_RETRIES:-3}
-# Minimum PostgreSQL major versions of the source and destination databases.
+# Minimum PostgreSQL major version of the source and target databases.
 # A dump of an older server can be restored to a newer one, not the other way round.
-MIN_PROD_PG_VERSION=15
-MIN_STAGING_PG_VERSION=18
+MIN_PG_VERSION=15
 
 REQUIRED_COMMANDS="scalingo"
 if [[ $DO_DB -eq 1 ]]; then
@@ -132,9 +198,9 @@ sc_retry() {
 }
 
 # NAME=value lines from `scalingo env`. Values may contain "=".
-echo "Reading the Scalingo env of ${PROD_APP} and ${STAGING_APP}"
-prod_env="$(sc_retry ${PROD_REGION} ${PROD_APP} env)"
-staging_env="$(sc_retry ${STAGING_REGION} ${STAGING_APP} env)"
+echo "Reading the Scalingo env of ${SOURCE_APP} and ${TARGET_APP}"
+source_env="$(sc_retry ${SOURCE_REGION} ${SOURCE_APP} env)"
+target_env="$(sc_retry ${TARGET_REGION} ${TARGET_APP} env)"
 
 # Print the value of one variable of an env: scalingo_var ENV NAME. Return 1 when it is absent.
 scalingo_var() {
@@ -179,13 +245,13 @@ configure_s3_remote() {
 }
 
 check_medias() {
-    configure_s3_remote PROD "$prod_env" ${PROD_APP}
-    configure_s3_remote STAGING "$staging_env" ${STAGING_APP}
+    configure_s3_remote SOURCE "$source_env" ${SOURCE_APP}
+    configure_s3_remote TARGET "$target_env" ${TARGET_APP}
 
     # Compare the paths without trailing slashes: "bucket/" and "bucket" are the same place
-    if [[ "${PROD_S3_PATH%/}" == "${STAGING_S3_PATH%/}" \
-        && "$RCLONE_CONFIG_PROD_ENDPOINT" == "$RCLONE_CONFIG_STAGING_ENDPOINT" ]]; then
-        echo "Production and staging use the same S3 bucket and location (${PROD_S3_PATH}), aborting" 1>&2
+    if [[ "${SOURCE_S3_PATH%/}" == "${TARGET_S3_PATH%/}" \
+        && "$RCLONE_CONFIG_SOURCE_ENDPOINT" == "$RCLONE_CONFIG_TARGET_ENDPOINT" ]]; then
+        echo "The source and the target use the same S3 bucket and location (${SOURCE_S3_PATH}), aborting" 1>&2
         exit 1
     fi
 }
@@ -198,26 +264,26 @@ pg_major() {
 # Must not be run in a subshell: $! would then be the PID of that subshell,
 # and the tunnel would survive the kill
 open_tunnel() {
-    scalingo --region ${STAGING_REGION} --app ${STAGING_APP} db-tunnel -p ${TUNNEL_PORT} SCALINGO_POSTGRESQL_URL > ${WORK_DIR}/tunnel.log 2>&1 &
+    scalingo --region ${TARGET_REGION} --app ${TARGET_APP} db-tunnel -p ${TUNNEL_PORT} SCALINGO_POSTGRESQL_URL > ${WORK_DIR}/tunnel.log 2>&1 &
     TUNNEL_PID=$!
 }
 
-# Download the dump, open the tunnel to the staging database and check the versions
+# Download the dump, open the tunnel to the target database and check the versions
 check_db() {
-    REMOTE_DB_URL="$(require_scalingo_var "$staging_env" ${STAGING_APP} SCALINGO_POSTGRESQL_URL)" || exit 1
+    REMOTE_DB_URL="$(require_scalingo_var "$target_env" ${TARGET_APP} SCALINGO_POSTGRESQL_URL)" || exit 1
 
-    WORK_DIR=${BACKUP_DIR}/prod-to-staging-`date '+%Y%m%d-%H%M%S'`
+    WORK_DIR=${BACKUP_DIR}/${SOURCE_APP}-to-${TARGET_APP}-`date '+%Y%m%d-%H%M%S'`
     mkdir -p ${WORK_DIR}
 
     # Caution, as of the Scalingo CLI app 1.39.0, the pipe separator ('|') has been replaced with a "BOX DRAWINGS LIGHT VERTICAL" ('│')
-    pg_uuid=`sc_retry ${PROD_REGION} ${PROD_APP} addons | grep "PostgreSQL" | awk -F ['│'] '{print $3}' | xargs || true`
+    pg_uuid=`sc_retry ${SOURCE_REGION} ${SOURCE_APP} addons | grep "PostgreSQL" | awk -F ['│'] '{print $3}' | xargs || true`
     if [[ -z "$pg_uuid" ]]; then
-        echo "No PostgreSQL addon found for ${PROD_APP}" 1>&2
+        echo "No PostgreSQL addon found for ${SOURCE_APP}" 1>&2
         exit 1
     fi
 
-    echo "Downloading the latest backup of ${PROD_APP} to ${WORK_DIR}"
-    sc_retry ${PROD_REGION} ${PROD_APP} --addon ${pg_uuid} backups-download --output ${WORK_DIR}/backup.tar.gz
+    echo "Downloading the latest backup of ${SOURCE_APP} to ${WORK_DIR}"
+    sc_retry ${SOURCE_REGION} ${SOURCE_APP} --addon ${pg_uuid} backups-download --output ${WORK_DIR}/backup.tar.gz
     tar xzf ${WORK_DIR}/backup.tar.gz -C ${WORK_DIR}
     DUMP_FILE=`find ${WORK_DIR} -name '*.pgsql' | head -1`
     if [[ -z "$DUMP_FILE" ]]; then
@@ -242,20 +308,20 @@ check_db() {
         echo "No django_migrations table in the dump, see ${WORK_DIR}/dump.list" 1>&2
         exit 1
     fi
-    PROD_PG_VERSION=`echo "${dump_header}" | sed -nE 's/^; +Dumped from database version: *//p'`
-    PROD_PG_MAJOR=`pg_major "${PROD_PG_VERSION}"`
+    SOURCE_PG_VERSION=`echo "${dump_header}" | sed -nE 's/^; +Dumped from database version: *//p'`
+    SOURCE_PG_MAJOR=`pg_major "${SOURCE_PG_VERSION}"`
     local dump_pg_version dump_pg_major
     dump_pg_version=`echo "${dump_header}" | sed -nE 's/^; +Dumped by pg_dump version: *//p'`
     dump_pg_major=`pg_major "${dump_pg_version}"`
-    if [[ -z "$PROD_PG_MAJOR" || -z "$dump_pg_major" ]]; then
+    if [[ -z "$SOURCE_PG_MAJOR" || -z "$dump_pg_major" ]]; then
         echo "Could not read the PostgreSQL versions in the header of the dump" 1>&2
         exit 1
     fi
 
-    if (( PROD_PG_MAJOR < MIN_PROD_PG_VERSION )); then
-        echo "Production PostgreSQL is ${PROD_PG_VERSION}, at least ${MIN_PROD_PG_VERSION} is required." 1>&2
+    if (( SOURCE_PG_MAJOR < MIN_PG_VERSION )); then
+        echo "Source PostgreSQL (${SOURCE_APP}) is ${SOURCE_PG_VERSION}, at least ${MIN_PG_VERSION} is required." 1>&2
         echo "The version is read in the latest backup: if PostgreSQL was upgraded since, create a new backup with" 1>&2
-        echo "  scalingo --region ${PROD_REGION} --app ${PROD_APP} --addon ${pg_uuid} backups-create" 1>&2
+        echo "  scalingo --region ${SOURCE_REGION} --app ${SOURCE_APP} --addon ${pg_uuid} backups-create" 1>&2
         exit 1
     fi
 
@@ -265,7 +331,7 @@ check_db() {
         exit 1
     fi
 
-    echo "Opening the database tunnel to ${STAGING_APP}"
+    echo "Opening the database tunnel to ${TARGET_APP}"
     open_tunnel
     trap 'kill ${TUNNEL_PID} 2> /dev/null || true' EXIT
 
@@ -299,25 +365,25 @@ check_db() {
     done
     echo "Database tunnel open on port ${tunnel_port}"
 
-    STAGING_PG_VERSION=`psql "${DB_URL}" -Atc "SHOW server_version"`
-    local staging_pg_major
-    staging_pg_major=$(( `psql "${DB_URL}" -Atc "SHOW server_version_num"` / 10000 ))
+    TARGET_PG_VERSION=`psql "${DB_URL}" -Atc "SHOW server_version"`
+    local target_pg_major
+    target_pg_major=$(( `psql "${DB_URL}" -Atc "SHOW server_version_num"` / 10000 ))
 
-    if (( staging_pg_major < MIN_STAGING_PG_VERSION )); then
-        echo "Staging PostgreSQL is ${STAGING_PG_VERSION}, at least ${MIN_STAGING_PG_VERSION} is required" 1>&2
+    if (( target_pg_major < MIN_PG_VERSION )); then
+        echo "Target PostgreSQL (${TARGET_APP}) is ${TARGET_PG_VERSION}, at least ${MIN_PG_VERSION} is required" 1>&2
         exit 1
     fi
 
-    if (( staging_pg_major < PROD_PG_MAJOR )); then
-        echo "Staging PostgreSQL (${STAGING_PG_VERSION}) is older than production PostgreSQL (${PROD_PG_VERSION}):" \
-            "restoring a dump to an older server is not supported, upgrade the staging database" 1>&2
+    if (( target_pg_major < SOURCE_PG_MAJOR )); then
+        echo "Target PostgreSQL (${TARGET_PG_VERSION}) is older than source PostgreSQL (${SOURCE_PG_VERSION}):" \
+            "restoring a dump to an older server is not supported, upgrade the database of ${TARGET_APP}" 1>&2
         exit 1
     fi
 
     # A pg_restore newer than the server sends settings unknown to it (eg. transaction_timeout, from 17)
-    if (( LOCAL_PG_MAJOR > staging_pg_major )); then
-        echo "The local pg_restore (${LOCAL_PG_VERSION}) is newer than staging PostgreSQL (${STAGING_PG_VERSION}):" \
-            "install a postgresql-client ${staging_pg_major}, or upgrade the staging database" 1>&2
+    if (( LOCAL_PG_MAJOR > target_pg_major )); then
+        echo "The local pg_restore (${LOCAL_PG_VERSION}) is newer than target PostgreSQL (${TARGET_PG_VERSION}):" \
+            "install a postgresql-client ${target_pg_major}, or upgrade the database of ${TARGET_APP}" 1>&2
         exit 1
     fi
 }
@@ -325,10 +391,10 @@ check_db() {
 #### Operations
 
 # Stop the script when the restoration failed: check_restoration STATUS LOG
-# The tables of staging were dropped before: `migrate` must not run on an empty or partial database.
+# The tables of the target were dropped before: `migrate` must not run on an empty or partial database.
 check_restoration() {
     local status=$1 log=$2
-    local failure="" unexpected_errors staging_tables missing_tables migrations_count
+    local failure="" unexpected_errors target_tables missing_tables migrations_count
 
     # Errors on extensions are expected with the Scalingo user rights, and a pg_restore newer than
     # the server sends settings unknown to it (eg. transaction_timeout, from PostgreSQL 17).
@@ -337,24 +403,24 @@ check_restoration() {
     if [[ -n "$unexpected_errors" ]]; then
         failure="pg_restore reported unexpected errors:
 ${unexpected_errors}"
-    elif ! staging_tables=`psql "${DB_URL}" -v ON_ERROR_STOP=1 -Atc \
+    elif ! target_tables=`psql "${DB_URL}" -v ON_ERROR_STOP=1 -Atc \
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public'" | LC_ALL=C sort -u`; then
-        failure="Could not read the tables of the staging database after the restoration"
+        failure="Could not read the tables of the target database after the restoration"
     else
-        missing_tables=`LC_ALL=C comm -23 <(echo "${DUMP_TABLES}") <(echo "${staging_tables}")`
+        missing_tables=`LC_ALL=C comm -23 <(echo "${DUMP_TABLES}") <(echo "${target_tables}")`
         if [[ -n "$missing_tables" ]]; then
-            failure="`echo "${missing_tables}" | wc -l` tables of the dump are missing in the staging database:
+            failure="`echo "${missing_tables}" | wc -l` tables of the dump are missing in the target database:
 ${missing_tables}"
         elif ! migrations_count=`psql "${DB_URL}" -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM django_migrations"` \
             || [[ "$migrations_count" -eq 0 ]]; then
-            failure="The django_migrations table of the staging database is empty or unreadable"
+            failure="The django_migrations table of the target database is empty or unreadable"
         fi
     fi
 
     if [[ -n "$failure" ]]; then
         echo 1>&2
         echo "The restoration FAILED (pg_restore exit code: ${status}). ${failure}" 1>&2
-        echo "The staging database is empty or incomplete: migrate and set_config were not run." 1>&2
+        echo "The database of ${TARGET_APP} is empty or incomplete: migrate and set_config were not run." 1>&2
         echo "The pg_restore output is kept in ${log}. Run the script again with --db-only." 1>&2
         exit 1
     fi
@@ -366,14 +432,14 @@ ${missing_tables}"
 }
 
 restore_db() {
-    # Stop the web containers so that the staging code does not write during the restoration
+    # Stop the web containers so that the target code does not write during the restoration
     # Separate assignment, so that set -e stops the script when the Scalingo call fails
     local ps_output
-    ps_output=`sc_retry ${STAGING_REGION} ${STAGING_APP} ps`
+    ps_output=`sc_retry ${TARGET_REGION} ${TARGET_APP} ps`
     WEB_AMOUNT=`echo "${ps_output}" | grep -cE '│ *web-[0-9]+ ' || true`
     # No match while the output mentions web containers: the table format has changed
     if [[ "$WEB_AMOUNT" -eq 0 ]] && echo "${ps_output}" | grep -q 'web'; then
-        echo "Could not read the number of web containers of ${STAGING_APP} in the output of" \
+        echo "Could not read the number of web containers of ${TARGET_APP} in the output of" \
             "\`scalingo ps\`, aborting before modifying the database:" 1>&2
         echo "${ps_output}" 1>&2
         exit 1
@@ -381,13 +447,13 @@ restore_db() {
     if [[ "$WEB_AMOUNT" -gt 0 ]]; then
         # Restart the web containers whatever happens next. Set before scaling down: the scale-down
         # may be applied even if the CLI call fails, and scaling back to WEB_AMOUNT is idempotent
-        trap 'kill ${TUNNEL_PID} 2> /dev/null || true; sc_retry ${STAGING_REGION} ${STAGING_APP} scale web:${WEB_AMOUNT}' EXIT
-        sc_retry ${STAGING_REGION} ${STAGING_APP} scale web:0
+        trap 'kill ${TUNNEL_PID} 2> /dev/null || true; sc_retry ${TARGET_REGION} ${TARGET_APP} scale web:${WEB_AMOUNT}' EXIT
+        sc_retry ${TARGET_REGION} ${TARGET_APP} scale web:0
     fi
 
-    # Staging may run newer code than production: the tables of its newer migrations are not part
-    # of the dump, so `pg_restore --clean` would leave them in place and `migrate` would then fail
-    echo "Dropping all the tables of the staging database"
+    # The target may run newer code than the source: the tables of its newer migrations are not
+    # part of the dump, so `pg_restore --clean` would leave them in place and `migrate` would then fail
+    echo "Dropping all the tables of the target database"
     local drop_statements
     drop_statements=`psql "${DB_URL}" -v ON_ERROR_STOP=1 -Atc \
         "SELECT format('DROP TABLE IF EXISTS public.%I CASCADE;', tablename) FROM pg_tables WHERE schemaname = 'public'"`
@@ -407,28 +473,28 @@ restore_db() {
 
     kill ${TUNNEL_PID} 2> /dev/null || true
 
-    # Apply the migrations of the staging code, and set the Wagtail site hostname to the staging one
+    # Apply the migrations of the target code, and set the Wagtail site hostname to the target one
     # (not retried: a timeout of the CLI does not mean that the command did not run)
-    scalingo --region ${STAGING_REGION} --app ${STAGING_APP} run python manage.py migrate
-    scalingo --region ${STAGING_REGION} --app ${STAGING_APP} run python manage.py set_config
+    scalingo --region ${TARGET_REGION} --app ${TARGET_APP} run python manage.py migrate
+    scalingo --region ${TARGET_REGION} --app ${TARGET_APP} run python manage.py set_config
 
     if [[ "$WEB_AMOUNT" -gt 0 ]]; then
-        sc_retry ${STAGING_REGION} ${STAGING_APP} scale web:${WEB_AMOUNT}
+        sc_retry ${TARGET_REGION} ${TARGET_APP} scale web:${WEB_AMOUNT}
     fi
     trap - EXIT
 }
 
 sync_medias() {
-    echo "Synchronizing ${PROD_S3_PATH} to ${STAGING_S3_PATH}"
-    rclone sync prod:${PROD_S3_PATH} staging:${STAGING_S3_PATH} --progress
+    echo "Synchronizing ${SOURCE_S3_PATH} to ${TARGET_S3_PATH}"
+    rclone sync source:${SOURCE_S3_PATH} target:${TARGET_S3_PATH} --progress
 
     # rclone uploads the copied files as private and without Cache-Control: set them with the
-    # command of the app, which reads the file names in the staging database (public-read on
-    # images when S3_PUBLIC_HOST is set on staging). Its self-copies keep the metadata, including
+    # command of the app, which reads the file names in the target database (public-read on
+    # images when S3_PUBLIC_HOST is set on the target). Its self-copies keep the metadata, including
     # the modification time stored by rclone, so the next sync does not upload these files again.
     # (not retried: a timeout of the CLI does not mean that the command did not run)
-    echo "Setting the ACLs and Cache-Control headers of the staging media files"
-    scalingo --region ${STAGING_REGION} --app ${STAGING_APP} run python manage.py set_s3_cache_control
+    echo "Setting the ACLs and Cache-Control headers of the target media files"
+    scalingo --region ${TARGET_REGION} --app ${TARGET_APP} run python manage.py set_s3_cache_control
 }
 
 #### Main
@@ -439,7 +505,7 @@ fi
 if [[ $DO_DB -eq 1 ]]; then
     check_db
 fi
-unset prod_env staging_env
+unset source_env target_env
 
 if [[ $DO_DB -eq 1 && $DO_MEDIAS -eq 1 ]]; then
     REPLACED="database and media files"
@@ -451,22 +517,26 @@ fi
 
 echo
 echo "================================================================"
-echo " From:    ${PROD_APP} (${PROD_REGION})"
+echo " From:    ${SOURCE_APP} (${SOURCE_REGION})"
 if [[ $DO_MEDIAS -eq 1 ]]; then
-    echo "          medias: ${PROD_S3_PATH}"
+    echo "          medias: ${SOURCE_S3_PATH}"
 fi
-echo " To:      ${STAGING_APP} (${STAGING_REGION})"
+echo " To:      ${TARGET_APP} (${TARGET_REGION})"
 if [[ $DO_MEDIAS -eq 1 ]]; then
-    echo "          medias: ${STAGING_S3_PATH}"
+    echo "          medias: ${TARGET_S3_PATH}"
 fi
 if [[ $DO_DB -eq 1 ]]; then
-    echo " PostgreSQL: prod ${PROD_PG_VERSION}, staging ${STAGING_PG_VERSION}, local pg_restore ${LOCAL_PG_VERSION}"
+    echo " PostgreSQL: source ${SOURCE_PG_VERSION}, target ${TARGET_PG_VERSION}, local pg_restore ${LOCAL_PG_VERSION}"
 fi
 echo
-echo " The staging ${REPLACED} will be REPLACED."
+echo " The ${REPLACED} of ${TARGET_APP} will be REPLACED."
+if [[ "$TARGET_APP" == "${PROD_APP:-}" ]]; then
+    echo
+    echo " ⚠️  THIS IS THE PRODUCTION APP"
+fi
 echo "================================================================"
-read -r -p "Type the staging app name to confirm: " CONFIRM
-if [[ "$CONFIRM" != "$STAGING_APP" ]]; then
+read -r -p "Type the target app name to confirm: " CONFIRM
+if [[ "$CONFIRM" != "$TARGET_APP" ]]; then
     echo "Aborted" 1>&2
     exit 1
 fi
@@ -479,7 +549,7 @@ if [[ $DO_MEDIAS -eq 1 ]]; then
 fi
 
 echo
-echo "Production ${REPLACED} copied to ${STAGING_APP}."
+echo "The ${REPLACED} of ${SOURCE_APP} copied to ${TARGET_APP}."
 if [[ $DO_DB -eq 1 ]]; then
-    echo "The production dump is kept in ${WORK_DIR}"
+    echo "The dump of ${SOURCE_APP} is kept in ${WORK_DIR}"
 fi

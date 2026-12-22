@@ -182,6 +182,14 @@ Pour récupérer la base de données et les fichiers média de production en loc
 just descend-prod
 ```
 
+Pour récupérer les données de l’app de staging à la place, ajouter le paramètre `staging` (la variable `STAGING_APP` doit être définie dans le `.env`, et `STAGING_REGION` si la staging n’est pas dans la même région que la production) :
+
+```sh
+just descend-prod staging
+```
+
+Le paramètre est aussi accepté par `just descend-prod-db` et `just descend-prod-medias`. Les médias sont téléchargés dans `BACKUP_DIR/<app>-prod-medias` ou `BACKUP_DIR/<app>-staging-medias`.
+
 ### Restauration
 
 Il est possible de restaurer les données locales ou de production via, respectivement,
@@ -195,6 +203,8 @@ et
 ```sh
 just restore-prod
 ```
+
+De même, `just restore-prod staging` (ainsi que `just restore-prod-db staging` et `just restore-prod-medias staging`) restaure les dernières données téléchargées depuis la staging.
 
 Après la restauration d’une base de données, la commande `set_config` est lancée automatiquement pour adapter la configuration du site à l’environnement local.
 
@@ -213,31 +223,40 @@ just scalingo-rollback <app> [region] [ref]
 
 ⚠️ La base de données de l’app est **remplacée** par la sauvegarde. Le script demande de taper le nom de l’app pour confirmer, fait une sauvegarde de sécurité si la dernière date de plus de 6 heures, et arrête les conteneurs web pendant la restauration.
 
-### Copie de la production vers la staging
+### Copie entre environnements
 
 Pour remplacer la base de données et les fichiers médias de l’app de staging par ceux de la production :
 
 ```sh
-just descend-prod-to-staging
+just migrate-between-environments
 ```
 
 Pour ne copier que la base de données ou que les fichiers médias :
 
 ```sh
-just descend-prod-to-staging --db-only
-just descend-prod-to-staging --medias-only
+just migrate-between-environments --db-only
+just migrate-between-environments --medias-only
 ```
 
-- Les variables `PROD_APP` et `STAGING_APP` (nom de l’app Scalingo de staging) doivent être définies dans le `.env`, ainsi que `BACKUP_DIR` pour la copie de la base de données, sinon le script s’arrête immédiatement.
-- Les régions valent `osc-fr1` par défaut ; elles peuvent être changées via `PROD_REGION` et `STAGING_REGION` (qui vaut `PROD_REGION` par défaut).
-- Les secrets (URL de la base de staging, paramètres S3 des deux apps) sont lus dans les variables d’environnement Scalingo de chaque app.
-- La base vient de la **dernière sauvegarde** Scalingo de la production (elle peut donc dater de quelques heures) ; le dump est conservé dans `BACKUP_DIR/prod-to-staging-<date>`.
-- Après la restauration, `migrate` et `set_config` sont lancés sur la staging, pour appliquer ses migrations et lui redonner son nom d’hôte.
-- Les médias sont synchronisés du bucket S3 de production vers celui de staging avec `rclone sync` : les fichiers présents uniquement sur la staging sont supprimés.
-- `rclone` envoie les fichiers copiés en privé et sans en-tête `Cache-Control` : la commande `set_s3_cache_control` est donc lancée ensuite sur la staging, pour poser le `Cache-Control` et, si `S3_PUBLIC_HOST` est définie, l’ACL `public-read` des images (cf. « Fichiers media » dans `CONTRIBUTING.md`).
-- Prérequis : la CLI Scalingo, `rclone` et un `postgresql-client` dont la version correspond à celle du serveur.
-- `rclone sync` doit lister le bucket de destination : l’utilisateur S3 de la staging doit avoir le droit `s3:ListBucket` sur le bucket (ressource `arn:aws:s3:::<S3_BUCKET_NAME>`, sans `/*`), sinon la copie des médias échoue avec une erreur 403 « Access Denied ». La politique complète est décrite dans `CONTRIBUTING.md` (« Droits de l’utilisateur S3 (OVHcloud) »).
-- Avant toute modification, le script vérifie les versions de PostgreSQL : la prod doit être au moins en version 15 et la staging au moins en version 18, la staging ne doit pas être plus ancienne que la prod, et le `pg_restore` local doit pouvoir lire le dump sans être plus récent que le serveur de staging (sinon il envoie des paramètres que le serveur ne connaît pas, comme `transaction_timeout`).
-- La version de la prod est lue dans sa dernière sauvegarde : après une mise à jour de PostgreSQL sur la prod, il faut créer une nouvelle sauvegarde (le script indique la commande) ou attendre la suivante.
+Pour copier dans l’autre sens (de la staging vers la production), ou depuis/vers une autre app Scalingo :
 
-⚠️ Toutes les tables de la base de staging sont supprimées avant la restauration. Le script demande de taper le nom de l’app de staging pour confirmer, refuse de tourner si `PROD_APP` et `STAGING_APP` sont identiques ou si les deux apps partagent le même emplacement S3, et arrête les conteneurs web de la staging pendant la restauration.
+```sh
+just migrate-between-environments --reverse
+just migrate-between-environments --from-app <app> [--from-region <région>]
+just migrate-between-environments --to-app <app> [--to-region <région>]
+```
+
+- Par défaut, la source est l’app `PROD_APP` et la cible l’app `STAGING_APP` ; `--reverse` les inverse, et `--from-app` / `--to-app` remplacent respectivement la source et la cible (ils s’appliquent après `--reverse`).
+- `PROD_APP` et `STAGING_APP` doivent être définies dans le `.env` quand elles sont utilisées par défaut, ainsi que `BACKUP_DIR` pour la copie de la base de données, sinon le script s’arrête immédiatement.
+- Les régions valent `osc-fr1` par défaut ; elles peuvent être changées via `PROD_REGION` et `STAGING_REGION` (qui vaut `PROD_REGION` par défaut), ou via `--from-region` / `--to-region`. Une app passée avec `--from-app` / `--to-app` est dans la région `PROD_REGION` par défaut.
+- Les secrets (URL de la base cible, paramètres S3 des deux apps) sont lus dans les variables d’environnement Scalingo de chaque app.
+- La base vient de la **dernière sauvegarde** Scalingo de l’app source (elle peut donc dater de quelques heures) ; le dump est conservé dans `BACKUP_DIR/<source>-to-<cible>-<date>`.
+- Après la restauration, `migrate` et `set_config` sont lancés sur la cible, pour appliquer ses migrations et lui redonner son nom d’hôte.
+- Les médias sont synchronisés du bucket S3 de la source vers celui de la cible avec `rclone sync` : les fichiers présents uniquement sur la cible sont supprimés.
+- `rclone` envoie les fichiers copiés en privé et sans en-tête `Cache-Control` : la commande `set_s3_cache_control` est donc lancée ensuite sur la cible, pour poser le `Cache-Control` et, si `S3_PUBLIC_HOST` est définie, l’ACL `public-read` des images (cf. « Fichiers media » dans `CONTRIBUTING.md`).
+- Prérequis : la CLI Scalingo, `rclone` et un `postgresql-client` dont la version correspond à celle du serveur.
+- `rclone sync` doit lister le bucket de destination : l’utilisateur S3 de la cible doit avoir le droit `s3:ListBucket` sur le bucket (ressource `arn:aws:s3:::<S3_BUCKET_NAME>`, sans `/*`), sinon la copie des médias échoue avec une erreur 403 « Access Denied ». La politique complète est décrite dans `CONTRIBUTING.md` (« Droits de l’utilisateur S3 (OVHcloud) »).
+- Avant toute modification, le script vérifie les versions de PostgreSQL : la source et la cible doivent être au moins en version 15, la cible ne doit pas être plus ancienne que la source, et le `pg_restore` local doit pouvoir lire le dump sans être plus récent que le serveur cible (sinon il envoie des paramètres que le serveur ne connaît pas, comme `transaction_timeout`).
+- La version de la source est lue dans sa dernière sauvegarde : après une mise à jour de PostgreSQL sur la source, il faut créer une nouvelle sauvegarde (le script indique la commande) ou attendre la suivante.
+
+⚠️ Toutes les tables de la base cible sont supprimées avant la restauration. Le script demande de taper le nom de l’app cible pour confirmer (avec un avertissement supplémentaire si c’est l’app de production, par exemple avec `--reverse`), refuse de tourner si la source et la cible sont la même app ou partagent le même emplacement S3, et arrête les conteneurs web de la cible pendant la restauration.
