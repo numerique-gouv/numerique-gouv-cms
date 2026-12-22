@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="272" height="153" viewBox="0 0 272 153"><rect width="272" height="153" fill="#f5f5fe"/><svg x="88" y="28.5" width="96" height="96" viewBox="0 0 96 96" style="--s:0s"><style>
 .a-pop,.a-ring{transform-box:fill-box;transform-origin:center}
 .a-spin{transform-box:view-box;transform-origin:40px 56px}
-.a-spin,.a-flow,.a-ring{stroke:#000091}
 .a-ring{opacity:0}
 .a-dash{opacity:0;animation:in .6s cubic-bezier(.22,1,.36,1) var(--s) forwards}
 .a-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .8s cubic-bezier(.22,1,.36,1) calc(var(--s) + var(--dd,.15s)) forwards}
@@ -21,4 +20,4 @@
 .a-draw{stroke-dashoffset:0}
 .a-pop{transform:none}
 }
-</style><circle class="a-dash a-spin" cx="40" cy="56" r="30" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><circle class="a-dash" cx="40" cy="56" r="16" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><line class="a-dash" x1="4" y1="56" x2="92" y2="56" fill="none" stroke="#161616" stroke-width="0.75" stroke-dasharray="2 4"/><line class="a-draw" pathLength="1" x1="40" y1="56" x2="82" y2="14" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><path class="a-draw" style="--dd:.45s" pathLength="1" d="M70 14H82V26" fill="none" stroke="#161616" stroke-width="1.25" stroke-linecap="round"/><circle class="a-pop" style="--t:.1s" cx="40" cy="56" r="4" fill="#fff" stroke="#161616" stroke-width="1.25"/><circle class="a-pop" style="--t:.75s" cx="82" cy="14" r="3" fill="#161616"/></svg></svg>
+</style><circle class="a-dash a-spin" cx="40" cy="56" r="30" fill="none" stroke="#000091" stroke-width="0.75" stroke-dasharray="2 4"/><circle class="a-dash" cx="40" cy="56" r="16" fill="none" stroke="#e1000f" stroke-width="0.75" stroke-dasharray="2 4"/><line class="a-dash" x1="4" y1="56" x2="92" y2="56" fill="none" stroke="#000091" stroke-width="0.75" stroke-dasharray="2 4"/><line class="a-draw" pathLength="1" x1="40" y1="56" x2="82" y2="14" fill="none" stroke="#000091" stroke-width="1.25" stroke-linecap="round"/><path class="a-draw" style="--dd:.45s" pathLength="1" d="M70 14H82V26" fill="none" stroke="#000091" stroke-width="1.25" stroke-linecap="round"/><circle class="a-pop" style="--t:.1s" cx="40" cy="56" r="4" fill="#fff" stroke="#000091" stroke-width="1.25"/><circle class="a-pop" style="--t:.75s" cx="82" cy="14" r="3" fill="#000091"/></svg></svg>

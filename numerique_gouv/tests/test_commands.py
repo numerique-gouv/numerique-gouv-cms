@@ -536,6 +536,14 @@ class CreateArianeHomeTestCase(WagtailPageTestCase):
                 self.assertIn("@keyframes", svg)
                 self.assertIn("prefers-reduced-motion", svg)
 
+    def test_role_illustrations_use_blue_strokes_with_a_red_accent(self):
+        for name in ["role-piloter", "role-expertiser", "role-construire"]:
+            with self.subTest(name=name):
+                svg = (IMAGES_DIR / f"{name}.svg").read_text()
+                self.assertNotIn("#161616", svg)
+                self.assertIn("#000091", svg)
+                self.assertIn("#e1000f", svg)
+
     def test_replaces_an_image_whose_file_changed(self):
         image = get_image_model().objects.create(
             title="Ariane – role-piloter",
