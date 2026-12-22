@@ -2,6 +2,7 @@ import xml.etree.ElementTree as ET
 from datetime import timedelta
 from io import StringIO
 
+from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
 from django.test import override_settings
@@ -92,6 +93,14 @@ class CreateE2EPagesTestCase(WagtailPageTestCase):
 
         self.assertEqual(Page.objects.count(), page_count)
         self.assertEqual(PageTag.objects.filter(slug="ia").count(), 1)
+
+    def test_creates_a_user_for_the_password_reset_tests(self):
+        self.call_command()
+        self.call_command()
+
+        user = get_user_model().objects.get(email="e2e-password-reset@example.com")
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.has_usable_password())
 
 
 class CreateDemoPagesTestCase(WagtailPageTestCase):

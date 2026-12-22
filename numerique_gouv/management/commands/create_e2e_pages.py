@@ -2,6 +2,7 @@ import zoneinfo
 from datetime import datetime
 from io import BytesIO
 
+from django.contrib.auth import get_user_model
 from django.core.files.images import ImageFile
 from django.core.management.base import BaseCommand
 from PIL import Image as PILImage
@@ -50,12 +51,23 @@ class Command(BaseCommand):
         self.create_slider_page()
         self.create_item_grid_page()
         self.create_columns_page()
+        self.create_password_reset_user()
 
     def enable_search_bar(self):
         # The search bar is enabled on numerique.gouv.fr
         config = CmsDsfrConfig.for_site(self.site)
         config.search_bar = True
         config.save()
+
+    def create_password_reset_user(self):
+        # The password reset form only sends an email to an active user with a usable password
+        user, _created = get_user_model().objects.get_or_create(
+            username="e2e-password-reset",
+            defaults={"email": "e2e-password-reset@example.com", "is_active": True},
+        )
+        if not user.has_usable_password():
+            user.set_password("e2e-initial-password-not-used")
+            user.save()
 
     def create_taxonomy(self):
         def get_or_create(model, slug, name):

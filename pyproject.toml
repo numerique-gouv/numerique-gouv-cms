@@ -1,6 +1,6 @@
 [project]
 name = "numerique-gouv"
-version = "3.0rc1"
+version = "3.0"
 description = "Site numerique.gouv.fr"
 authors = [
     { name = "Sébastien Reuiller", email = "sebastien.reuiller@beta.gouv.fr" },

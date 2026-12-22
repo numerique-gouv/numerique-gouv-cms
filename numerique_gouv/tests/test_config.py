@@ -1,4 +1,6 @@
 from django.test import override_settings
+from django.urls import resolve, reverse
+from sites_conformes.dashboard.forms import DsfrSetPasswordForm
 
 from numerique_gouv.models import NumeriquePage
 from numerique_gouv.tests.base import NumeriqueTestCase
@@ -36,3 +38,10 @@ class PublicCacheTestCase(NumeriqueTestCase):
         self.client.force_login(self.admin)
         response = self.client.get(self.page.url)
         self.assertIn("private", response["Cache-Control"])
+
+
+class PasswordResetConfirmTestCase(NumeriqueTestCase):
+    def test_confirm_view_uses_the_dsfr_form(self):
+        # Wagtail's own SetPasswordForm is not DSFR-styled: its fields would not be rendered
+        url = reverse("wagtailadmin_password_reset_confirm", kwargs={"uidb64": "MQ", "token": "token"})
+        self.assertIs(resolve(url).func.view_class.form_class, DsfrSetPasswordForm)

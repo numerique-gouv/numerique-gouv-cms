@@ -155,3 +155,6 @@ test-results
 __screenshots__
 playwright-report
 blob-report
+
+# Emails sent during the end-to-end tests
+.e2e-emails/
