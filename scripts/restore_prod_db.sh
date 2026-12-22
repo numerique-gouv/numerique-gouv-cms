@@ -1,6 +1,8 @@
 #!/bin/bash
 
-# Restore the latest downloaded backup of the production database
+# Restore the latest downloaded backup of the production (or staging) database
+#
+# Usage: restore_prod_db.sh [prod | staging]
 
 # Manage environment variables
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
@@ -10,20 +12,15 @@ set -a
 [ -f  ${SCRIPT_DIR}/../.env ] && . ${SCRIPT_DIR}/../.env && echo "Local env variables loaded"
 set +a
 
+source "${SCRIPT_DIR}/scalingo_target.sh" "$@"
+
 if [[ -z "$BACKUP_DIR" ]]; then
     echo "Please set BACKUP_DIR to a directory outside of the django path" 1>&2
     exit 1
 fi
 
-if [[ -z "$PROD_APP" ]]; then
-    echo "Please set PROD_APP" 1>&2
-    exit 1
-fi
-
-PROD_REGION=${PROD_REGION:-osc-fr1}
-
-# NAME=value lines from `scalingo --region "$PROD_REGION" --app "$PROD_APP" env`. Values may contain "=".
-scalingo_env="$(scalingo --region "${PROD_REGION}" --app "${PROD_APP}" env)" || exit 1
+# NAME=value lines from `scalingo --region "$TARGET_REGION" --app "$TARGET_APP" env`. Values may contain "=".
+scalingo_env="$(scalingo --region "${TARGET_REGION}" --app "${TARGET_APP}" env)" || exit 1
 
 # Print the value of one Scalingo variable. Return 1 when it is absent.
 scalingo_var() {
@@ -36,28 +33,28 @@ scalingo_var() {
 require_scalingo_var() {
     local value
     if ! value="$(scalingo_var "$1")" || [[ -z "$value" ]]; then
-        echo "Missing ${1} in Scalingo env for ${PROD_APP} (${PROD_REGION})" >&2
+        echo "Missing ${1} in Scalingo env for ${TARGET_APP} (${TARGET_REGION})" >&2
         return 1
     fi
     printf '%s' "$value"
 }
 
 database_url="$(require_scalingo_var SCALINGO_POSTGRESQL_URL)" || exit 1
-PROD_DB_NAME="${database_url%%\?*}"
-PROD_DB_NAME="${PROD_DB_NAME##*/}"
+BACKUP_DB_NAME="${database_url%%\?*}"
+BACKUP_DB_NAME="${BACKUP_DB_NAME##*/}"
 unset database_url
-if [[ -z "$PROD_DB_NAME" ]]; then
+if [[ -z "$BACKUP_DB_NAME" ]]; then
     echo "Could not read the database name from SCALINGO_POSTGRESQL_URL" >&2
     exit 1
 fi
-export PROD_DB_NAME
+export BACKUP_DB_NAME
 
 cd ${BACKUP_DIR}
 
-TAR_FILE=`ls *_${PROD_DB_NAME}.tar.gz -c | head -1`
+TAR_FILE=`ls *_${BACKUP_DB_NAME}.tar.gz -c | head -1`
 tar xzf ${TAR_FILE}
 
-BACKUP_FILE=`ls *_${PROD_DB_NAME}.pgsql -c | head -1`
+BACKUP_FILE=`ls *_${BACKUP_DB_NAME}.pgsql -c | head -1`
 
 echo "Restoring database ${DATABASE_NAME} with backup ${BACKUP_FILE}"
 

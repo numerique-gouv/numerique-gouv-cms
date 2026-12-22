@@ -268,7 +268,7 @@ Politique à importer pour l’utilisateur S3 de l’app (espace client OVHcloud
 | `s3:PutObjectAcl` | images publiques, à l’envoi et dans la commande |
 | `s3:DeleteObject` | suppression d’images et de documents dans Wagtail |
 | `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts` | envoi de gros fichiers, que boto3 découpe en plusieurs morceaux |
-| `s3:ListBucket` | listage du bucket par `rclone` (`just descend-prod-medias`, `just descend-prod-to-staging`) |
+| `s3:ListBucket` | listage du bucket par `rclone` (`just descend-prod-medias`, `just migrate-between-environments`) |
 
 L’import **remplace** la politique existante : téléchargez-la d’abord, et reportez dans ce modèle les droits à conserver (par exemple sur d’autres buckets).
 

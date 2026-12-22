@@ -1,0 +1,22 @@
+{% load i18n numerique_filters wagtailimages_tags %}
+<ul class="ng-logo-wall"
+    style="--ng-logo-max-height: {{ value.max_height|default:'4.5rem' }}">
+  {% for logo in value.logos %}
+    <li>
+      {% if logo.link %}
+        {% with external=logo.link|is_external_link:request %}
+          {# djlint: off #}
+          <a href="{{ logo.link }}" {% if external %}target="_blank" rel="noopener noreferrer"{% endif %}>
+            {% image logo.image original %}
+            {% if external %}
+              <span class="fr-sr-only">{% translate "Opens a new window" %}</span>
+            {% endif %}
+          </a>
+          {# djlint: on #}
+        {% endwith %}
+      {% else %}
+        {% image logo.image original %}
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>

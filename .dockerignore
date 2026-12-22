@@ -3,3 +3,6 @@
 .mypy_cache
 .venv
 staticfiles
+
+# Emails sent during the end-to-end tests
+.e2e-emails/

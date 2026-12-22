@@ -2,6 +2,7 @@ import zoneinfo
 from datetime import datetime
 from io import BytesIO
 
+from django.contrib.auth import get_user_model
 from django.core.files.images import ImageFile
 from django.core.management.base import BaseCommand
 from PIL import Image as PILImage
@@ -31,7 +32,7 @@ PARIS_TZ = zoneinfo.ZoneInfo("Europe/Paris")
 class Command(BaseCommand):
     help = """
     Creates the numerique_gouv pages used by the end-to-end tests (offers, products, news, hub,
-    pages with a slider and an item grid), mirroring the content used on numerique.gouv.fr.
+    pages with a slider, an item grid and adjustable columns), mirroring the content used on numerique.gouv.fr.
     The contact form comes from `create_starter_pages`.
     The content is fixed (no random data, fixed dates) so that visual regression screenshots stay stable.
     The command is idempotent: existing pages and snippets are reused.
@@ -49,12 +50,24 @@ class Command(BaseCommand):
         self.create_hub()
         self.create_slider_page()
         self.create_item_grid_page()
+        self.create_columns_page()
+        self.create_password_reset_user()
 
     def enable_search_bar(self):
         # The search bar is enabled on numerique.gouv.fr
         config = CmsDsfrConfig.for_site(self.site)
         config.search_bar = True
         config.save()
+
+    def create_password_reset_user(self):
+        # The password reset form only sends an email to an active user with a usable password
+        user, _created = get_user_model().objects.get_or_create(
+            username="e2e-password-reset",
+            defaults={"email": "e2e-password-reset@example.com", "is_active": True},
+        )
+        if not user.has_usable_password():
+            user.set_password("e2e-initial-password-not-used")
+            user.save()
 
     def create_taxonomy(self):
         def get_or_create(model, slug, name):
@@ -246,3 +259,20 @@ class Command(BaseCommand):
             title="Le numérique de l’État",
             body=[{"type": "item_grid", "value": grid}],
         )
+
+    def create_columns_page(self):
+        # Adjustable columns in a full width background, as on the Ariane home page
+        def text(content):
+            return {"type": "text", "value": f"<p>{content}</p>"}
+
+        def column(width, content):
+            return {"type": "custom_ajustable_column", "value": {"width": width, "content": [text(content)]}}
+
+        content = [
+            text("Texte avant les colonnes"),
+            column("8", "Colonne large"),
+            column("4", "Colonne étroite"),
+            text("Texte après les colonnes"),
+        ]
+        body = [{"type": "fullwidthbackground", "value": {"bg_color_class": "", "content": content}}]
+        self.get_or_create_page(self.home, NumeriquePage, "colonnes", title="Colonnes", body=body)

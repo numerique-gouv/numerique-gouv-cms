@@ -7,15 +7,17 @@
       <{{ heading_tag }} class="fr-card__title">
         <a href="{{ page.url }}">{{ page.title }}</a>
       </{{ heading_tag }}>
-      <div class="fr-card__desc">
-        {% with page.body|first as first_block %}
-          {% if first_block.block_type == "highlight" or first_block.block_type == "callout" %}
-            {{ first_block.value.text|striptags|safe|truncatechars:200 }}
-          {% else %}
-            {{ first_block.value|striptags|safe|truncatechars:200 }}
-          {% endif %}
-        {% endwith %}
-      </div>
+      {% if not hide_description %}
+        <div class="fr-card__desc">
+          {% with page.body|first as first_block %}
+            {% if first_block.block_type == "highlight" or first_block.block_type == "callout" %}
+              {{ first_block.value.text|striptags|safe|truncatechars:200 }}
+            {% else %}
+              {{ first_block.value|striptags|safe|truncatechars:200 }}
+            {% endif %}
+          {% endwith %}
+        </div>
+      {% endif %}
       <div class="fr-card__start">
         {% if page|is_numerique_blog_entry_page %}
           <p class="fr-card__detail">Publié le {{ page.date |date:'l j F Y' }}</p>

@@ -57,7 +57,7 @@
   <div class="fr-grid-row fr-grid-row--gutters fr-mb-3w">
     {% for post in value.posts %}
       <div class="fr-col {% if value.posts|length == 2 %}fr-col-md-6{% elif value.posts|length == 3 %}fr-col-md-4{% else %}fr-col-md-3{% endif %}">
-        {% include "numerique_gouv/blocks/card_vertical.html" with page=post card_heading_tag=value.card_heading_tag %}
+        {% include "numerique_gouv/blocks/card_vertical.html" with page=post card_heading_tag=value.card_heading_tag hide_description=value.hide_description %}
       </div>
     {% empty %}
       <p>{% translate "No article found." %}</p>

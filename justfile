@@ -200,7 +200,7 @@ alias messages := makemessages
 # Update the translation files
 [group('Internationalization')]
 makemessages:
-    {{docker_cmd}} {{uv_run}} python manage.py makemessages -l fr --ignore=manage.py --ignore=config --ignore=medias --ignore=__init__.py --ignore=staticfiles --ignore=node_modules --no-location
+    {{docker_cmd}} {{uv_run}} python manage.py makemessages -l fr --ignore=manage.py --ignore=config --ignore=medias --ignore=__init__.py --ignore=gunicorn.conf.py --ignore=playwright-report --ignore=staticfiles --ignore=node_modules --no-location
 
 #### Production-related recipes
 
@@ -217,10 +217,10 @@ scalingo-postdeploy:
 scalingo-rollback app region="-" ref="":
     cd scripts && bash rollback_scalingo.sh {{app}} {{region}} {{ref}}
 
-# Copy the latest DB backup & the media files of the production app to the staging app (options: --db-only, --medias-only)
+# Copy the latest DB backup & the media files of an app to another (default: production to staging; options: --reverse, --from-app, --from-region, --to-app, --to-region, --db-only, --medias-only)
 [group('Production')]
-descend-prod-to-staging *options:
-    cd scripts && bash descend_prod_to_staging.sh {{options}}
+migrate-between-environments *options:
+    cd scripts && bash migrate_between_environments.sh {{options}}
 
 #### Audit-related recipes
 
@@ -276,20 +276,20 @@ demo:
     just init-dev
     {{docker_cmd}} {{uv_run}} python manage.py create_demo_pages
 
-# Download the latest DB backup and media files of the production app
+# Download the latest DB backup and media files of the production or staging app
 [group('Dev DB and media management')]
-descend-prod:
-    cd scripts && bash descend_prod_db.sh && bash descend_prod_medias.sh
+descend-prod target="prod":
+    cd scripts && bash descend_prod_db.sh {{target}} && bash descend_prod_medias.sh {{target}}
 
-# Download the latest DB backup of the production app
+# Download the latest DB backup of the production or staging app
 [group('Dev DB and media management')]
-descend-prod-db:
-    cd scripts && bash descend_prod_db.sh
+descend-prod-db target="prod":
+    cd scripts && bash descend_prod_db.sh {{target}}
 
-# Download the latest media files from the production app
+# Download the latest media files from the production or staging app
 [group('Dev DB and media management')]
-descend-prod-medias:
-    cd scripts && bash descend_prod_medias.sh
+descend-prod-medias target="prod":
+    cd scripts && bash descend_prod_medias.sh {{target}}
 
 # Restore the last local database and media backup
 [group('Dev DB and media management')]
@@ -307,19 +307,19 @@ restore-local-db:
 restore-local-medias:
     cd scripts && bash restore_local_medias.sh
 
-# Restore the last downloaded backup & media files from production
+# Restore the last downloaded backup & media files from production or staging
 [group('Dev DB and media management')]
-restore-prod:
-    cd scripts && bash restore_prod_db.sh && bash restore_prod_medias.sh
+restore-prod target="prod":
+    cd scripts && bash restore_prod_db.sh {{target}} && bash restore_prod_medias.sh {{target}}
     {{docker_cmd}} {{uv_run}} python manage.py set_config
 
-# Restore the last downloaded backup of the production database
+# Restore the last downloaded backup of the production or staging database
 [group('Dev DB and media management')]
-restore-prod-db:
-    cd scripts && bash restore_prod_db.sh
+restore-prod-db target="prod":
+    cd scripts && bash restore_prod_db.sh {{target}}
     {{docker_cmd}} {{uv_run}} python manage.py set_config
 
-# Restore the last downloaded media files
+# Restore the last downloaded media files from production or staging
 [group('Dev DB and media management')]
-restore-prod-medias:
-    cd scripts && bash restore_prod_medias.sh
+restore-prod-medias target="prod":
+    cd scripts && bash restore_prod_medias.sh {{target}}

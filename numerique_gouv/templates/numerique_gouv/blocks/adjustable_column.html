@@ -1,0 +1,4 @@
+{% load wagtailcore_tags %}
+<div class="fr-col-12{% if value.width %} fr-col-lg-{{ value.width }}{% endif %}">
+  {% include_block value.content %}
+</div>

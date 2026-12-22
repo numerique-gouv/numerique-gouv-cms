@@ -231,6 +231,50 @@ test.describe("Item grid", () => {
   })
 })
 
+test.describe("Adjustable columns in a full width background", () => {
+  test("the columns are side by side on desktop", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const response = await page.goto("/colonnes/")
+    expect(response?.status()).toBe(200)
+    const background = page.locator(".cmsfr-block-full-width-background")
+    // The raw StructBlock rendering ("width" / "content" labels) must not show up
+    await expect(background.locator("dl")).toHaveCount(0)
+
+    const wide = background.locator(".fr-col-lg-8", { hasText: "Colonne large" })
+    const narrow = background.locator(".fr-col-lg-4", { hasText: "Colonne étroite" })
+    await expect(wide).toBeVisible()
+    await expect(narrow).toBeVisible()
+
+    const wideBox = await wide.boundingBox()
+    const narrowBox = await narrow.boundingBox()
+    expect(wideBox && narrowBox).toBeTruthy()
+    if (!wideBox || !narrowBox) return
+    expect(narrowBox.y).toBeCloseTo(wideBox.y, 0)
+    expect(narrowBox.x).toBeGreaterThan(wideBox.x + wideBox.width - 1)
+    expect(wideBox.width).toBeGreaterThan(narrowBox.width * 1.5)
+
+    // The surrounding blocks stay above and below the columns
+    // (compares the texts: the gutters padding makes the column boxes overlap the next block)
+    const before = await background.getByText("Texte avant les colonnes").boundingBox()
+    const columnText = await wide.getByText("Colonne large").boundingBox()
+    const after = await background.getByText("Texte après les colonnes").boundingBox()
+    expect(before && columnText && after).toBeTruthy()
+    if (!before || !columnText || !after) return
+    expect(before.y + before.height).toBeLessThanOrEqual(columnText.y)
+    expect(after.y).toBeGreaterThanOrEqual(columnText.y + columnText.height)
+  })
+
+  test("the columns are stacked on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.goto("/colonnes/")
+    const wideBox = await page.getByText("Colonne large").boundingBox()
+    const narrowBox = await page.getByText("Colonne étroite").boundingBox()
+    expect(wideBox && narrowBox).toBeTruthy()
+    if (!wideBox || !narrowBox) return
+    expect(narrowBox.y).toBeGreaterThan(wideBox.y + wideBox.height - 1)
+  })
+})
+
 // The contact form is created by `create_starter_pages`, like the one used on numerique.gouv.fr
 test.describe("Contact form", () => {
   test(

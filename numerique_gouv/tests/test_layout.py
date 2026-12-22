@@ -1,6 +1,8 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from sites_conformes.core.models import CmsDsfrConfig
 from sites_conformes.forms.models import FormField, FormPage
+from sites_conformes.menus.models import TopMenu
 from wagtail.models import Page
 from wagtail.test.utils import WagtailPageTestCase
 
@@ -8,7 +10,7 @@ from numerique_gouv.models import NumeriquePage
 
 User = get_user_model()
 
-# templates/sites_conformes_core/ overrides the Sites Conformes standalone.html and blocks/header.html
+# templates/sites_conformes_core/ overrides the Sites Conformes standalone.html
 
 NUMERIQUE_CSS = "/static/numerique_gouv/css/numerique_gouv.css"
 
@@ -16,7 +18,7 @@ NUMERIQUE_CSS = "/static/numerique_gouv/css/numerique_gouv.css"
 class LayoutTestCase(WagtailPageTestCase):
     def setUp(self):
         home = Page.objects.get(slug="home")
-        admin = User.objects.create_superuser("test", "test@test.test", "pass")
+        self.admin = admin = User.objects.create_superuser("test", "test@test.test", "pass")
 
         self.numerique_page = home.add_child(
             instance=NumeriquePage(title="Page numérique", slug="page-numerique", owner=admin)
@@ -50,3 +52,18 @@ class LayoutTestCase(WagtailPageTestCase):
     def test_header_has_no_login_button(self):
         response = self.client.get(self.numerique_page.url)
         self.assertNotContains(response, "/admin/login/")
+
+    def test_header_shows_top_menu(self):
+        TopMenu.objects.create(
+            site_id=1,
+            items=[{"type": "link", "value": {"text": "Lien du menu haut", "external_url": "https://example.com"}}],
+        )
+        response = self.client.get(self.numerique_page.url)
+        self.assertContains(response, "Lien du menu haut")
+        self.assertContains(response, 'href="https://example.com"')
+
+    def test_header_shows_logout_for_authenticated_user(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.numerique_page.url)
+        self.assertContains(response, "fr-usermenu")
+        self.assertContains(response, f'action="{settings.LOGOUT_URL}"')

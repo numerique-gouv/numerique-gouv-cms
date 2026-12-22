@@ -14,3 +14,9 @@ WAGTAILADMIN_BASE_URL = "http://localhost"
 
 # The end-to-end tests run with DEBUG off: serve the uploaded media files anyway (see config/urls.py)
 SERVE_MEDIA = True
+
+# The end-to-end tests go through the password reset flow: enable it, and write the emails
+# to files that Playwright reads to follow the reset link (see e2e/password_reset.spec.ts)
+WAGTAIL_PASSWORD_RESET_ENABLED = True
+EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+EMAIL_FILE_PATH = BASE_DIR / ".e2e-emails"  # noqa: F405

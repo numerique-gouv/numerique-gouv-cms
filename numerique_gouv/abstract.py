@@ -1,8 +1,9 @@
 from sites_conformes.core.abstract import SitesConformesBasePage
 from sites_conformes.core.blocks import STREAMFIELD_COMMON_BLOCKS
+from sites_conformes.core.blocks.core import HERO_STREAMFIELD_BLOCKS
 from wagtail.fields import StreamField
 
-from numerique_gouv.blocks import LEGACY_ENTRY_HEADER, STREAMFIELD_NUMERIQUE_BLOCKS
+from numerique_gouv.blocks import LEGACY_ENTRY_HEADER, NUMERIQUE_HERO_BLOCKS, STREAMFIELD_NUMERIQUE_BLOCKS
 
 
 class HeroHeaderMixin:
@@ -33,6 +34,8 @@ class HeroHeaderMixin:
 
 
 class NumeriqueBasePage(HeroHeaderMixin, SitesConformesBasePage):
+    # The Sites Conformes headers, plus the numerique.gouv.fr ones
+    hero = StreamField(HERO_STREAMFIELD_BLOCKS + NUMERIQUE_HERO_BLOCKS, blank=True, use_json_field=True, max_num=1)
     body = StreamField(
         STREAMFIELD_COMMON_BLOCKS + STREAMFIELD_NUMERIQUE_BLOCKS,
         blank=True,

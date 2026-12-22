@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 18:25+0100\n"
-"PO-Revision-Date: 2026-11-18 12:22+0100\n"
+"POT-Creation-Date: 2026-12-18 16:44+0100\n"
+"PO-Revision-Date: 2026-12-18 16:48+0100\n"
 "Last-Translator: Sylvain Boissel <sylvain@boissel.dev>\n"
 "Language-Team: \n"
 "Language: fr\n"
@@ -76,6 +76,9 @@ msgstr "Lien vers une page de la carte en bas à droite"
 msgid "Bottom right card URL link"
 msgstr "Lien externe de la carte en bas à droite"
 
+msgid "Content"
+msgstr "Contenu de la colonne"
+
 msgid "Main card"
 msgstr "Carte principale"
 
@@ -124,6 +127,60 @@ msgstr "Couleur du titre"
 msgid "Uses the French Design System colors"
 msgstr "Utilise les couleurs du système de design de l’État"
 
+msgid "Blog"
+msgstr "Actualités"
+
+msgid "Number of entries"
+msgstr "Nombre d’entrées"
+
+msgid "Filter by tag"
+msgstr "Filtrer par tag"
+
+msgid "Hide the card summaries"
+msgstr "Masquer le résumé des cartes"
+
+msgid "Block buttons"
+msgstr "Boutons du bloc"
+
+msgid "Event calendar"
+msgstr "Date et lieu de l’événement"
+
+msgid "Block button"
+msgstr "Bouton du bloc"
+
+msgid "Link"
+msgstr "Lien"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "Small"
+msgstr "Petit"
+
+msgid "Medium"
+msgstr "Moyen"
+
+msgid "Large"
+msgstr "Grand"
+
+msgid "Maximum height"
+msgstr "Hauteur maximale"
+
+msgid "Logos"
+msgstr "Logos"
+
+msgid "Logo wall"
+msgstr "Mur de logos"
+
+msgid "Text next to the logos"
+msgstr "Texte à côté des logos"
+
+msgid "Header with an image, text and logos"
+msgstr "En-tête avec image, texte et logos"
+
+msgid "Vertical card"
+msgstr "Carte verticale"
+
 msgid "Numerique components"
 msgstr "Composants Numerique.gouv.fr"
 
@@ -149,6 +206,18 @@ msgstr "Grille de composants"
 msgid "Page structure"
 msgstr "Structure de la page"
 
+msgid "Blog recent entries"
+msgstr "Actualités récentes"
+
+msgid "Website structure"
+msgstr "Structure de la page"
+
+msgid "Event calendar recent entries"
+msgstr "Entrées récentes de l'agenda"
+
+msgid "Tab"
+msgstr "Onglet"
+
 msgid "Column content"
 msgstr "Contenue de la colonne"
 
@@ -160,9 +229,6 @@ msgstr "Bordure"
 
 msgid "Center content"
 msgstr "Centrer le contenu"
-
-msgid "Content"
-msgstr "Contenu de la colonne"
 
 msgid "Custom adjustable column"
 msgstr "Colonne ajustable"
@@ -185,18 +251,6 @@ msgstr "Nombre d’éléments à afficher"
 msgid "Items"
 msgstr "Composants"
 
-msgid "Blog"
-msgstr "Actualités"
-
-msgid "Number of entries"
-msgstr "Nombre d’entrées"
-
-msgid "Filter by tag"
-msgstr "Filtrer par tag"
-
-msgid "Block buttons"
-msgstr "Boutons du bloc"
-
 msgid "Title heading level"
 msgstr "Niveau de titre"
 
@@ -218,17 +272,14 @@ msgstr "Multi-colonnes"
 msgid "Spacer"
 msgstr "Espacement"
 
-msgid "Blog recent entries"
-msgstr "Actualités récentes"
-
-msgid "Website structure"
-msgstr "Structure de la page"
-
 msgid "Slider"
 msgstr "Carrousel"
 
-msgid "Event calendar"
-msgstr "Date et lieu de l’événement"
+msgid "Tabs"
+msgstr "Onglets"
+
+msgid "Vertical Highlight cards"
+msgstr "Cartes mises en avant vertical"
 
 msgid "Headline cards"
 msgstr "Unes"
@@ -238,9 +289,6 @@ msgstr "Fond pleine largeur"
 
 msgid "Highlight cards"
 msgstr "Cartes mises en avant"
-
-msgid "Vertical Highlight cards"
-msgstr "Cartes mises en avant vertical"
 
 msgid "custom Events recent entries"
 msgstr "événements récents"
@@ -460,6 +508,33 @@ msgstr "Offres - Publics cible ( a supprimer )"
 msgid "Offer Type"
 msgstr "Offres - Type"
 
+msgid "Defaults to “Subscribe to our newsletter”."
+msgstr "Par défaut : « Abonnez-vous à notre lettre d’information »."
+
+msgid ""
+"Replaces the newsletter description of the site settings when filled in."
+msgstr ""
+"Remplace, s’il est rempli, la description de la lettre d’information des "
+"paramètres du site."
+
+msgid ""
+"Decorative illustration displayed to the right of the text, only if no "
+"social media link is set. Its bottom is aligned with the bottom of the block."
+msgstr ""
+"Illustration décorative affichée à droite du texte, seulement si aucun "
+"réseau social n’est renseigné. Son bas est aligné sur le bas du bloc."
+
+msgid ""
+"The registration URL of the newsletter is set in the site settings "
+"(“Newsletter, social media and share links” tab)."
+msgstr ""
+"L’URL d’inscription à la lettre d’information se règle dans les paramètres "
+"du site (onglet « Lettre d’information, réseaux sociaux et liens de "
+"partage »)."
+
+msgid "Newsletter"
+msgstr "Lettre d’information"
+
 msgid "No article found."
 msgstr "Pas d’actualité trouvée."
 
@@ -483,6 +558,9 @@ msgstr "Filtrer par source"
 
 msgid "See all events"
 msgstr "Voir tous les événements"
+
+msgid "Opens a new window"
+msgstr "Ouvre une nouvelle fenêtre"
 
 msgid "The directions"
 msgstr "Les directions"
